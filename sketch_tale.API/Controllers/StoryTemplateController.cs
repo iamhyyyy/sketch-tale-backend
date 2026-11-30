@@ -19,7 +19,7 @@ public class StoryTemplateController : ControllerBase
     }
     //Này lấy tất cả Templete( tất cả status )
     [HttpGet("all-stories")]
-    [Authorize(Roles = "ContentManager,content manager")]
+    [Authorize(Roles = "ContentManager,content manager, Admin, admin")]
     public async Task<ActionResult<IEnumerable<StoryTemplateDto>>> GetAllStories()
     {
         var items = await _storyTemplateService.GetAllAsync();
