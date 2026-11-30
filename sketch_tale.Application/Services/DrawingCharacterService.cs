@@ -395,6 +395,26 @@ namespace sketch_tale.Application.Services
             {
                 childProfile.RemainingCharacterLimit = Math.Max(0, childProfile.RemainingCharacterLimit - 1);
                 _unitOfWork.ChildProfileRepository.Update(childProfile);
+
+                var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+                var dailyLog = await _unitOfWork.ChildDailyUsageLogRepository.GetByChildAndDateAsync(childProfile.Id, today);
+                if (dailyLog == null)
+                {
+                    dailyLog = new ChildDailyUsageLog
+                    {
+                        ChildProfileId = childProfile.Id,
+                        LogDate = today,
+                        DurationSecond = 0,
+                        CharacterCreatedCount = 1,
+                        StoryReadCount = 0
+                    };
+                    await _unitOfWork.ChildDailyUsageLogRepository.AddAsync(dailyLog);
+                }
+                else
+                {
+                    dailyLog.CharacterCreatedCount += 1;
+                    _unitOfWork.ChildDailyUsageLogRepository.Update(dailyLog);
+                }
             }
 
             await _unitOfWork.CreditTransactionLogRepository.AddAsync(new CreditTransactionLog

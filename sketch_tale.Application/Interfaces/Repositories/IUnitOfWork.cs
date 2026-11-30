@@ -29,6 +29,8 @@ public interface IUnitOfWork : IDisposable
     IParentProfileRepository ParentProfileRepository { get; }
     IPaymentTransactionRepository PaymentTransactionRepository { get; }
     IChildQuizAnswerRepository ChildQuizAnswerRepository { get; }
+    IChildVocabularyProgressRepository ChildVocabularyProgressRepository { get; }
+    IChildDailyUsageLogRepository ChildDailyUsageLogRepository { get; }
     IReadingLogRepository ReadingLogRepository { get; }
     IDrawingRepository DrawingRepository { get; }
     ICharacterRepository CharacterRepository { get; }

@@ -34,6 +34,8 @@ public class UnitOfWork : IUnitOfWork
     private IChildProfileRepository _childProfileRepository = null!;
     private IPaymentTransactionRepository _paymentTransactionRepository = null!;
     private IChildQuizAnswerRepository _childQuizAnswerRepository = null!;
+    private IChildVocabularyProgressRepository _childVocabularyProgressRepository = null!;
+    private IChildDailyUsageLogRepository _childDailyUsageLogRepository = null!;
     private IReadingLogRepository _readingLogRepository = null!;
     private IDrawingRepository _drawingRepository = null!;
     private ICharacterRepository _characterRepository = null!;
@@ -83,6 +85,8 @@ public class UnitOfWork : IUnitOfWork
     public IStoryQuizTemplateRepository StoryQuizTemplateRepository => _storyQuizTemplateRepository ??= new StoryQuizTemplateRepository(_context);
     public IPaymentTransactionRepository PaymentTransactionRepository => _paymentTransactionRepository ??= new PaymentTransactionRepository(_context);
     public IChildQuizAnswerRepository ChildQuizAnswerRepository => _childQuizAnswerRepository ??= new ChildQuizAnswerRepository(_context);
+    public IChildVocabularyProgressRepository ChildVocabularyProgressRepository => _childVocabularyProgressRepository ??= new ChildVocabularyProgressRepository(_context);
+    public IChildDailyUsageLogRepository ChildDailyUsageLogRepository => _childDailyUsageLogRepository ??= new ChildDailyUsageLogRepository(_context);
     public IReadingLogRepository ReadingLogRepository => _readingLogRepository ??= new ReadingLogRepository(_context);
 
     public IDrawingRepository DrawingRepository => _drawingRepository ??= new DrawingRepository(_context);

@@ -58,6 +58,8 @@ public class Program
         builder.Services.AddScoped<IChildProfileRepository, ChildProfileRepository>();
         builder.Services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
         builder.Services.AddScoped<IChildQuizAnswerRepository, ChildQuizAnswerRepository>();
+        builder.Services.AddScoped<IChildVocabularyProgressRepository, ChildVocabularyProgressRepository>();
+        builder.Services.AddScoped<IChildDailyUsageLogRepository, ChildDailyUsageLogRepository>();
         builder.Services.AddScoped<IReadingLogRepository, ReadingLogRepository>();
 
 
@@ -108,7 +110,10 @@ public class Program
         builder.Services.AddScoped<IChildProfileService, ChildProfileService>();
         builder.Services.AddScoped<IPaymentTransactionService, PaymentTransactionService>();
         builder.Services.AddScoped<IChildQuizAnswerService, ChildQuizAnswerService>();
+        builder.Services.AddScoped<IChildVocabularyProgressService, ChildVocabularyProgressService>();
+        builder.Services.AddScoped<IChildDailyUsageLogService, ChildDailyUsageLogService>();
         builder.Services.AddScoped<IReadingLogService, ReadingLogService>();
+        builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
         // Cloudinary image upload service
         builder.Services.AddScoped<ICloudinaryService, CloudinaryService>();
 

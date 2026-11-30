@@ -152,6 +152,12 @@ public class MappingProfile : Profile
         CreateMap<ChildQuizAnswer, ChildQuizAnswerDto>().ReverseMap();
         CreateMap<ChildQuizAnswer, SubmitQuizAnswerResponseDto>().ReverseMap();
 
+        //ChildVocabularyProgress
+        CreateMap<ChildVocabularyProgress, ChildVocabularyProgressDto>().ReverseMap();
+
+        //ChildDailyUsageLog
+        CreateMap<ChildDailyUsageLog, ChildDailyUsageLogDto>().ReverseMap();
+
         //ReadingLog
         CreateMap<ReadingLog, ReadingLogDto>().ReverseMap();
         CreateMap<ReadingLog, CompletedReadingLogDto>().ReverseMap();
