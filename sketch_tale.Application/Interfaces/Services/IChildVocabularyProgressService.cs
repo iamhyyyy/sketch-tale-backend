@@ -8,14 +8,14 @@ namespace sketch_tale.Application.Interfaces.Services;
 public interface IChildVocabularyProgressService
 {
     /// <summary>
-    /// Ghi nhận bé nhấn nghe phát âm từ vựng (tự động tạo mới hoặc tăng TotalListenCount).
+    /// Ghi nhận bé nhấn nghe phát âm từ vựng (tự động tạo mới hoặc tăng TotalListenCount và đánh dấu IsLearned = true).
     /// </summary>
     Task<ChildVocabularyProgressDto> RecordListenAsync(RecordVocabularyListenDto dto);
 
     /// <summary>
-    /// Ghi nhận bé làm câu hỏi ôn tập từ vựng (tự động tăng TotalQuizAttempts và Correct/WrongAnswersCount).
+    /// Đánh dấu một từ vựng đã học (IsLearned = true) hoặc chưa học (IsLearned = false).
     /// </summary>
-    Task<ChildVocabularyProgressDto> RecordQuizAttemptAsync(RecordVocabularyQuizAttemptDto dto);
+    Task<ChildVocabularyProgressDto> MarkLearnedAsync(MarkVocabularyLearnedDto dto);
 
     /// <summary>
     /// Lấy chi tiết tiến độ 1 từ vựng cụ thể của bé.
@@ -28,17 +28,17 @@ public interface IChildVocabularyProgressService
     Task<ChildVocabularySummaryDto> GetProgressByChildIdAsync(Guid childProfileId);
 
     /// <summary>
-    /// Lấy danh sách tất cả từ vựng của một cuốn truyện (StoryTemplate) kèm theo tiến độ học tập của bé trên từng từ.
+    /// Lấy danh sách tất cả từ vựng của một cuốn truyện (StoryTemplate) kèm trạng thái đã học hay chưa của bé.
     /// </summary>
     Task<IEnumerable<ChildVocabularyProgressDto>> GetProgressByChildAndStoryAsync(Guid childProfileId, Guid storyTemplateId);
 
     /// <summary>
-    /// Lấy danh sách tất cả từ vựng trên một trang truyện (StoryPageTemplate) kèm theo tiến độ học tập của bé.
+    /// Lấy danh sách tất cả từ vựng trên một trang truyện (StoryPageTemplate) kèm trạng thái đã học hay chưa của bé.
     /// </summary>
     Task<IEnumerable<ChildVocabularyProgressDto>> GetProgressByChildAndPageAsync(Guid childProfileId, Guid storyPageTemplateId);
 
     /// <summary>
-    /// Đặt lại (reset) tiến độ của 1 từ vựng về 0 để bé ôn luyện lại từ đầu.
+    /// Đặt lại (reset) tiến độ của 1 từ vựng về chưa học (IsLearned = false, TotalListenCount = 0).
     /// </summary>
     Task<ChildVocabularyProgressDto> ResetVocabularyProgressAsync(Guid progressId);
 }

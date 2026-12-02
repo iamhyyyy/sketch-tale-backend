@@ -14,13 +14,13 @@ public class RecordVocabularyListenDto
 }
 
 /// <summary>
-/// DTO dùng khi bé làm bài ôn tập / mini-quiz cho 1 từ vựng.
+/// DTO dùng để đánh dấu 1 từ vựng đã học hay chưa học (IsLearned = true/false).
 /// </summary>
-public class RecordVocabularyQuizAttemptDto
+public class MarkVocabularyLearnedDto
 {
     public Guid VocabularyTemplateId { get; set; }
     public Guid? ChildProfileId { get; set; }
-    public bool IsCorrect { get; set; }
+    public bool IsLearned { get; set; } = true;
 }
 
 /// <summary>
@@ -43,13 +43,9 @@ public class ChildVocabularyProgressDto : BaseFieldDto
     public string AudioUrlVi { get; set; } = string.Empty;
     public string AudioUrlEn { get; set; } = string.Empty;
 
-    // Chỉ số học tập của bé trên từ vựng này
+    // Trạng thái học tập của bé trên từ vựng này
     public int TotalListenCount { get; set; }
-    public int TotalQuizAttempts { get; set; }
-    public int CorrectAnswersCount { get; set; }
-    public int WrongAnswersCount { get; set; }
-    public double AccuracyPercentage { get; set; }
-    public bool IsMastered { get; set; }
+    public bool IsLearned { get; set; }
     public string Message { get; set; } = string.Empty;
 }
 
@@ -61,13 +57,10 @@ public class ChildVocabularySummaryDto
     public Guid ChildProfileId { get; set; }
     public string ChildNickName { get; set; } = string.Empty;
 
+    public int TotalVocabulariesTracked { get; set; }
     public int TotalLearnedVocabularies { get; set; }
-    public int TotalMasteredVocabularies { get; set; }
+    public int TotalUnlearnedVocabularies { get; set; }
     public int TotalListenCount { get; set; }
-    public int TotalQuizAttempts { get; set; }
-    public int TotalCorrectAnswers { get; set; }
-    public int TotalWrongAnswers { get; set; }
-    public double OverallAccuracyPercentage { get; set; }
 
     public List<ChildVocabularyProgressDto> Vocabularies { get; set; } = new();
 }

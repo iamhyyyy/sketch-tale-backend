@@ -22,7 +22,7 @@ public class ChildVocabularyProgressController : ControllerBase
     }
 
     /// <summary>
-    /// Ghi nhận bé nhấn nghe phát âm 1 từ vựng (tự tạo mới hoặc cộng dồn số lần nghe TotalListenCount).
+    /// Ghi nhận bé nhấn nghe phát âm 1 từ vựng (tự cộng dồn TotalListenCount và đánh dấu IsLearned = true).
     /// </summary>
     [HttpPost("listen")]
     [Authorize(Roles = "child,Child")]
@@ -48,15 +48,15 @@ public class ChildVocabularyProgressController : ControllerBase
     }
 
     /// <summary>
-    /// Ghi nhận kết quả bé trả lời câu hỏi / ôn tập cho 1 từ vựng (tự cộng dồn TotalQuizAttempts, CorrectAnswersCount hoặc WrongAnswersCount).
+    /// Đánh dấu một từ vựng đã học (IsLearned = true) hoặc chưa học (IsLearned = false).
     /// </summary>
-    [HttpPost("quiz-attempt")]
-    [Authorize(Roles = "child,Child")]
-    public async Task<ActionResult<ChildVocabularyProgressDto>> RecordQuizAttempt([FromBody] RecordVocabularyQuizAttemptDto dto)
+    [HttpPost("mark-learned")]
+    [Authorize(Roles = "child,Child,parent,Parent")]
+    public async Task<ActionResult<ChildVocabularyProgressDto>> MarkLearned([FromBody] MarkVocabularyLearnedDto dto)
     {
         try
         {
-            var result = await _childVocabularyProgressService.RecordQuizAttemptAsync(dto);
+            var result = await _childVocabularyProgressService.MarkLearnedAsync(dto);
             return Ok(result);
         }
         catch (UnauthorizedAccessException ex)
@@ -74,7 +74,7 @@ public class ChildVocabularyProgressController : ControllerBase
     }
 
     /// <summary>
-    /// Lấy tổng quan và toàn bộ danh sách từ vựng bé đã học (dùng cho Góc của bé & Dashboard của phụ huynh).
+    /// Lấy tổng quan và toàn bộ danh sách tiến độ từ vựng của bé (số từ đã học, chưa học, tổng lượt nghe).
     /// </summary>
     [HttpGet("child-profiles/{childProfileId}")]
     [Authorize(Roles = "parent,Parent,child,Child")]
@@ -96,7 +96,7 @@ public class ChildVocabularyProgressController : ControllerBase
     }
 
     /// <summary>
-    /// Lấy chi tiết tiến độ học của bé đối với 1 từ vựng cụ thể.
+    /// Lấy chi tiết trạng thái học của bé đối với 1 từ vựng cụ thể.
     /// </summary>
     [HttpGet("child-profiles/{childProfileId}/vocabularies/{vocabularyTemplateId}")]
     [Authorize(Roles = "parent,Parent,child,Child")]
@@ -120,7 +120,7 @@ public class ChildVocabularyProgressController : ControllerBase
     }
 
     /// <summary>
-    /// Lấy danh sách toàn bộ từ vựng trong một cuốn truyện mẫu kèm tiến độ học tập của bé trên từng từ.
+    /// Lấy danh sách toàn bộ từ vựng trong một cuốn truyện mẫu kèm trạng thái đã học hay chưa của bé.
     /// </summary>
     [HttpGet("child-profiles/{childProfileId}/stories/{storyTemplateId}")]
     [Authorize(Roles = "parent,Parent,child,Child")]
@@ -144,7 +144,7 @@ public class ChildVocabularyProgressController : ControllerBase
     }
 
     /// <summary>
-    /// Lấy danh sách từ vựng trên một trang truyện cụ thể kèm tiến độ học tập của bé.
+    /// Lấy danh sách từ vựng trên một trang truyện cụ thể kèm trạng thái đã học hay chưa của bé.
     /// </summary>
     [HttpGet("child-profiles/{childProfileId}/story-pages/{storyPageTemplateId}")]
     [Authorize(Roles = "parent,Parent,child,Child")]
@@ -168,7 +168,7 @@ public class ChildVocabularyProgressController : ControllerBase
     }
 
     /// <summary>
-    /// Đặt lại (reset) tiến độ của 1 từ vựng về 0 để bé học/ôn tập lại từ đầu.
+    /// Đặt lại (reset) tiến độ của 1 từ vựng về chưa học (IsLearned = false, TotalListenCount = 0).
     /// </summary>
     [HttpPut("{id}/reset")]
     [Authorize(Roles = "parent,Parent,child,Child")]
