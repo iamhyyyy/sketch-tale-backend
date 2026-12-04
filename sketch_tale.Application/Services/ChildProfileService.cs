@@ -139,6 +139,11 @@ namespace sketch_tale.Application.Services
                 profile.NickName = dto.NickName.Trim();
             }
 
+            if (dto.Gender.HasValue && profile.User != null)
+            {
+                profile.User.Gender = dto.Gender.Value;
+            }
+
             if (!string.IsNullOrWhiteSpace(dto.TargetAgeGroup))
             {
                 if (Enum.TryParse<TargetAgeGroup>(dto.TargetAgeGroup, true, out var ageGroup))
