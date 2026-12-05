@@ -137,7 +137,7 @@ namespace sketch_tale.Application.Services
             if (!string.IsNullOrWhiteSpace(dto.NickName))
             {
                 profile.NickName = dto.NickName.Trim();
-            }
+            } 
 
             if (!string.IsNullOrWhiteSpace(dto.TargetAgeGroup))
             {

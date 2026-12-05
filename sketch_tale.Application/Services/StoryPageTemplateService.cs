@@ -69,6 +69,8 @@ public class StoryPageTemplateService : IStoryPageTemplateService
         else if (!string.IsNullOrWhiteSpace(dto.BackgroundUrl))
         {
             entity.BackgroundUrl = dto.BackgroundUrl.Trim();
+        }else {
+            entity.BackgroundUrl = string.Empty;
         }
 
         if (audioFile != null)

@@ -121,6 +121,8 @@ public class StoryTemplateService : IStoryTemplateService
         else if (!string.IsNullOrWhiteSpace(dto.CoverImageUrl))
         {
             entity.CoverImageUrl = dto.CoverImageUrl.Trim();
+        }else{
+            entity.CoverImageUrl = string.Empty;
         }
 
         await _unitOfWork.StoryTemplateRepository.AddAsync(entity);
