@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 namespace sketch_tale.API.Controllers;
 
 [ApiController]
-[Authorize(Roles = "Admin,admin")]
 [Route("api/admin/dashboard")]
 public class AdminDashboardController : ControllerBase
 {
@@ -23,6 +22,7 @@ public class AdminDashboardController : ControllerBase
     /// 1. GET /overview — Tổng quan: Trả tổng doanh thu, số phụ huynh, số trẻ, số phụ huynh dùng gói trả phí, số truyện, lượt đọc và credit đã sử dụng; kèm số liệu kỳ trước để so sánh.
     /// </summary>
     [HttpGet("overview")]
+    [Authorize(Roles = "Admin,admin")]
     public async Task<ActionResult<DashboardOverviewDto>> GetOverview(
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null)
@@ -39,6 +39,7 @@ public class AdminDashboardController : ControllerBase
     /// 2. GET /revenue — Doanh thu: Trả doanh thu từ thanh toán thành công theo ngày/tháng, doanh thu từng gói, số giao dịch và số phụ huynh đã thanh toán.
     /// </summary>
     [HttpGet("revenue")]
+    [Authorize(Roles = "Admin,admin")]
     public async Task<ActionResult<DashboardRevenueDto>> GetRevenue(
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
@@ -57,6 +58,7 @@ public class AdminDashboardController : ControllerBase
     /// 3. GET /subscriptions — Gói dịch vụ: Trả số phụ huynh đang sử dụng từng gói, số lượt mua mới và mua tiếp trong khoảng thời gian chọn.
     /// </summary>
     [HttpGet("subscriptions")]
+    [Authorize(Roles = "Admin,admin")]
     public async Task<ActionResult<DashboardSubscriptionsDto>> GetSubscriptions(
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null)
@@ -73,6 +75,7 @@ public class AdminDashboardController : ControllerBase
     /// 4. GET /users — Người dùng: Trả số người dùng theo vai trò, số phụ huynh và trẻ mới, số người dùng hoạt động theo ngày/tháng.
     /// </summary>
     [HttpGet("users")]
+    [Authorize(Roles = "Admin,admin")]
     public async Task<ActionResult<DashboardUsersDto>> GetUsers(
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
@@ -91,6 +94,7 @@ public class AdminDashboardController : ControllerBase
     /// 5. GET /stories — Truyện: Trả số truyện mẫu, truyện đã xuất bản, truyện cá nhân hóa; phân bố theo chủ đề và danh sách truyện được đọc nhiều nhất.
     /// </summary>
     [HttpGet("stories")]
+    [Authorize(Roles = "Admin,admin,ContentManager,content manager")]
     public async Task<ActionResult<DashboardStoriesDto>> GetStories([FromQuery] int topLimit = 10)
     {
         var result = await _adminDashboardService.GetStoriesAsync(topLimit);
@@ -101,6 +105,7 @@ public class AdminDashboardController : ControllerBase
     /// 6. GET /reading — Hoạt động đọc: Trả tổng lượt đọc, số trẻ tham gia đọc, thời gian đọc, tỷ lệ đọc hoàn tất và tỷ lệ trả lời đúng quiz; kèm thống kê theo thời gian.
     /// </summary>
     [HttpGet("reading")]
+    [Authorize(Roles = "Admin,admin,ContentManager,content manager")]
     public async Task<ActionResult<DashboardReadingDto>> GetReading(
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
@@ -119,6 +124,7 @@ public class AdminDashboardController : ControllerBase
     /// 7. GET /ai-credits — AI và credit: Trả số lượt tạo nhân vật AI thành công, chi phí AI, lượng credit đã cấp và sử dụng; phân chia theo tính năng và thời gian.
     /// </summary>
     [HttpGet("ai-credits")]
+    [Authorize(Roles = "Admin,admin")]
     public async Task<ActionResult<DashboardAiCreditsDto>> GetAiCredits(
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
@@ -137,6 +143,7 @@ public class AdminDashboardController : ControllerBase
     /// 8. GET /moderation — Kiểm duyệt: Trả số báo cáo nội dung theo trạng thái, số báo cáo đã xử lý và số từ khóa/chủ đề đang chờ duyệt.
     /// </summary>
     [HttpGet("moderation")]
+    [Authorize(Roles = "Admin,admin")]
     public async Task<ActionResult<DashboardModerationDto>> GetModeration()
     {
         var result = await _adminDashboardService.GetModerationAsync();

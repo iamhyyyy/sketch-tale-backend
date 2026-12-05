@@ -637,19 +637,16 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Property<Guid>("ChildProfileId")
                         .HasColumnType("uuid");
 
-                    b.Property<int>("CorrectAnswersCount")
-                        .HasColumnType("integer");
-
                     b.Property<Guid>("CreateBy")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("TotalListenCount")
-                        .HasColumnType("integer");
+                    b.Property<bool>("IsLearned")
+                        .HasColumnType("boolean");
 
-                    b.Property<int>("TotalQuizAttempts")
+                    b.Property<int>("TotalListenCount")
                         .HasColumnType("integer");
 
                     b.Property<Guid?>("UpdateBy")
@@ -660,9 +657,6 @@ namespace sketch_tale.Infrastructure.Migrations
 
                     b.Property<Guid>("VocabularyTemplateId")
                         .HasColumnType("uuid");
-
-                    b.Property<int>("WrongAnswersCount")
-                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 

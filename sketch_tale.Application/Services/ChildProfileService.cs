@@ -139,6 +139,11 @@ namespace sketch_tale.Application.Services
                 profile.NickName = dto.NickName.Trim();
             } 
 
+            if (dto.Gender.HasValue && profile.User != null)
+            {
+                profile.User.Gender = dto.Gender.Value;
+            }
+
             if (!string.IsNullOrWhiteSpace(dto.TargetAgeGroup))
             {
                 if (Enum.TryParse<TargetAgeGroup>(dto.TargetAgeGroup, true, out var ageGroup))
@@ -163,31 +168,55 @@ namespace sketch_tale.Application.Services
                 }
             }
 
+            int oldDailyTimeLimit = profile.DailyTimeLimit;
+            int oldRemainingTimeLimit = profile.RemainingTimeLimit;
+            bool isDailyTimeChanged = false;
+
             if (dto.DailyTimeLimit.HasValue)
             {
                 if (dto.DailyTimeLimit.Value < 0)
                     throw new ArgumentException("Thời gian giới hạn mỗi ngày (DailyTimeLimit) không được âm.");
-                profile.DailyTimeLimit = dto.DailyTimeLimit.Value;
+
+                if (dto.DailyTimeLimit.Value != oldDailyTimeLimit)
+                {
+                    int usedTimeToday = Math.Max(0, oldDailyTimeLimit - oldRemainingTimeLimit);
+                    profile.DailyTimeLimit = dto.DailyTimeLimit.Value;
+                    profile.RemainingTimeLimit = Math.Max(0, profile.DailyTimeLimit - usedTimeToday);
+                    isDailyTimeChanged = true;
+                }
             }
 
-            if (dto.RemainingTimeLimit.HasValue)
+            if (dto.RemainingTimeLimit.HasValue && !isDailyTimeChanged)
             {
                 if (dto.RemainingTimeLimit.Value < 0)
                     throw new ArgumentException("Thời gian còn lại (RemainingTimeLimit) không được âm.");
+
                 profile.RemainingTimeLimit = dto.RemainingTimeLimit.Value;
             }
+
+            int oldDailyCharacterLimit = profile.DailyCharacterLimit;
+            int oldRemainingCharacterLimit = profile.RemainingCharacterLimit;
+            bool isDailyCharacterChanged = false;
 
             if (dto.DailyCharacterLimit.HasValue)
             {
                 if (dto.DailyCharacterLimit.Value < 0)
                     throw new ArgumentException("Giới hạn tạo nhân vật mỗi ngày (DailyCharacterLimit) không được âm.");
-                profile.DailyCharacterLimit = dto.DailyCharacterLimit.Value;
+
+                if (dto.DailyCharacterLimit.Value != oldDailyCharacterLimit)
+                {
+                    int usedCharactersToday = Math.Max(0, oldDailyCharacterLimit - oldRemainingCharacterLimit);
+                    profile.DailyCharacterLimit = dto.DailyCharacterLimit.Value;
+                    profile.RemainingCharacterLimit = Math.Max(0, profile.DailyCharacterLimit - usedCharactersToday);
+                    isDailyCharacterChanged = true;
+                }
             }
 
-            if (dto.RemainingCharacterLimit.HasValue)
+            if (dto.RemainingCharacterLimit.HasValue && !isDailyCharacterChanged)
             {
                 if (dto.RemainingCharacterLimit.Value < 0)
                     throw new ArgumentException("Lượt tạo nhân vật còn lại (RemainingCharacterLimit) không được âm.");
+
                 profile.RemainingCharacterLimit = dto.RemainingCharacterLimit.Value;
             }
 

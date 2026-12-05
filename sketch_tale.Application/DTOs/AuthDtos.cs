@@ -11,8 +11,7 @@ namespace sketch_tale.Application.DTOs
 
     public class RegisterParentDto
     {
-        [Required(ErrorMessage = "Username không được để trống.")]
-        public string Username { get; set; } = string.Empty;
+        public string? Username { get; set; } // Tự động lấy phần trước @ của Email
 
         [Required(ErrorMessage = "Email không được để trống.")]
         [EmailAddress(ErrorMessage = "Định dạng email không hợp lệ.")]
@@ -37,6 +36,8 @@ namespace sketch_tale.Application.DTOs
         public string Username { get; set; } = string.Empty;
         public string Password { get; set; } = string.Empty;
         public string NickName { get; set; } = string.Empty; // Tên hiển thị của con
+        public string? AgeGroup { get; set; } // Nhóm tuổi: Ag6to7, Age8to10, Age11to12
+        public bool? Gender { get; set; } // Giới tính (true/false)
     }
 
     public class LoginChildDto
@@ -163,8 +164,7 @@ namespace sketch_tale.Application.DTOs
 
     public class AdminCreateUserDto
     {
-        [Required(ErrorMessage = "Username không được để trống.")]
-        public string Username { get; set; } = string.Empty;
+        public string? Username { get; set; } // Tự động lấy phần trước @ của Email nếu có Email
 
         [EmailAddress(ErrorMessage = "Định dạng email không hợp lệ.")]
         [RegularExpression(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", ErrorMessage = "Định dạng email không hợp lệ (ví dụ: example@domain.com).")]

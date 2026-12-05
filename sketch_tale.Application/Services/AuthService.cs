@@ -7,6 +7,7 @@ using sketch_tale.Application.DTOs;
 using sketch_tale.Application.Interfaces.Repositories;
 using sketch_tale.Application.Interfaces.Services;
 using sketch_tale.Domain.Entities;
+using sketch_tale.Domain.Enums;
 using Microsoft.Extensions.Configuration;
 using System;
 using System.Collections.Generic;
@@ -57,25 +58,27 @@ namespace sketch_tale.Application.Services
         // 1. PHỤ HUYNH TỰ ĐĂNG KÝ
         public async Task<bool> RegisterParentAsync(RegisterParentDto dto)
         {
-            // Check trùng Email qua UserManager
-            if (!string.IsNullOrEmpty(dto.Email))
+            if (string.IsNullOrWhiteSpace(dto.Email))
             {
-                var existingEmail = await _userManager.FindByEmailAsync(dto.Email);
-                if (existingEmail != null)
-                {
-                    throw new Exception("Email đã tồn tại trong hệ thống.");
-                }
+                throw new ArgumentException("Email không được để trống.");
             }
-            // Check trùng Username qua UserManager
-            var existingUsername = await _userManager.FindByNameAsync(dto.Username);
 
-            if (existingUsername != null)   
+            var trimmedEmail = dto.Email.Trim();
+
+            // Check trùng Email qua UserManager
+            var existingEmail = await _userManager.FindByEmailAsync(trimmedEmail);
+            if (existingEmail != null)
             {
-                throw new Exception("Username đã tồn tại trong hệ thống.");
+                throw new Exception("Email đã tồn tại trong hệ thống.");
             }
+
+            // Tự động tạo Username từ phần đầu của Email (trước dấu @)
+            var generatedUsername = await GenerateUniqueUsernameFromEmailAsync(trimmedEmail);
 
             // Dùng AutoMapper để chuyển DTO thành User Entity
             var user = _mapper.Map<User>(dto);
+            user.Email = trimmedEmail;
+            user.UserName = generatedUsername;
             user.CreatedAt = DateTime.UtcNow.AddHours(7);
             user.EmailConfirmed = false; // Phụ huynh bắt buộc phải xác thực email qua link gửi tới hộp thư
 
@@ -269,9 +272,25 @@ namespace sketch_tale.Application.Services
                 throw new InvalidOperationException("Username của bé đã tồn tại trong hệ thống. Vui lòng chọn username khác!");
             }
 
+            // Kiểm tra và parse AgeGroup trước khi tạo tài khoản
+            TargetAgeGroup targetAgeGroup = TargetAgeGroup.Ag6to7;
+            if (!string.IsNullOrWhiteSpace(dto.AgeGroup))
+            {
+                if (Enum.TryParse<TargetAgeGroup>(dto.AgeGroup.Trim(), true, out var parsedAgeGroup)
+                    && Enum.IsDefined(typeof(TargetAgeGroup), parsedAgeGroup))
+                {
+                    targetAgeGroup = parsedAgeGroup;
+                }
+                else
+                {
+                    throw new ArgumentException($"Nhóm tuổi (AgeGroup) không hợp lệ: '{dto.AgeGroup}'. Các giá trị hợp lệ: {string.Join(", ", Enum.GetNames<TargetAgeGroup>())}");
+                }
+            }
+
             // Dùng AutoMapper để tạo User cho con với Email để bằng NULL
             var childUser = _mapper.Map<User>(dto);
             childUser.Email = null;
+            childUser.Gender = dto.Gender;
             childUser.CreatedAt = DateTime.UtcNow.AddHours(7);
             childUser.CreateBy = parentUserId;
 
@@ -289,6 +308,7 @@ namespace sketch_tale.Application.Services
             var childProfile = _mapper.Map<ChildProfile>(dto);
             childProfile.Id = childUser.Id;
             childProfile.ParentProfileId = parentProfile.Id;
+            childProfile.TargetAgeGroup = targetAgeGroup;
             childProfile.CreatedAt = DateTime.UtcNow.AddHours(7);
             childProfile.CreateBy = parentUserId;
 
@@ -997,21 +1017,9 @@ namespace sketch_tale.Application.Services
         // 17. ADMIN CHỦ ĐỘNG TẠO TÀI KHOẢN (NHÂN SỰ HOẶC USER MỚI)
         public async Task<UserProfileDto> AdminCreateUserAsync(AdminCreateUserDto dto, Guid? adminId)
         {
-            if (string.IsNullOrWhiteSpace(dto.Username))
-            {
-                throw new ArgumentException("Username không được để trống.");
-            }
-
             if (string.IsNullOrWhiteSpace(dto.Password) || dto.Password.Length < 6)
             {
                 throw new ArgumentException("Mật khẩu phải từ 6 ký tự trở lên.");
-            }
-
-            var normalizedUsername = dto.Username.Trim();
-            var existingUserByName = await _userManager.FindByNameAsync(normalizedUsername);
-            if (existingUserByName != null)
-            {
-                throw new InvalidOperationException($"Username '{normalizedUsername}' đã tồn tại trong hệ thống. Vui lòng chọn username khác.");
             }
 
             string? normalizedEmail = null;
@@ -1022,6 +1030,27 @@ namespace sketch_tale.Application.Services
                 if (existingUserByEmail != null)
                 {
                     throw new InvalidOperationException($"Email '{normalizedEmail}' đã được sử dụng bởi một tài khoản khác.");
+                }
+            }
+
+            // Nếu có Email -> tự động lấy phần trước @ làm Username; nếu không có Email (vd: Child) -> dùng Username truyền lên
+            string normalizedUsername;
+            if (!string.IsNullOrWhiteSpace(normalizedEmail))
+            {
+                normalizedUsername = await GenerateUniqueUsernameFromEmailAsync(normalizedEmail);
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(dto.Username))
+                {
+                    throw new ArgumentException("Username không được để trống khi không có Email.");
+                }
+
+                normalizedUsername = dto.Username.Trim();
+                var existingUserByName = await _userManager.FindByNameAsync(normalizedUsername);
+                if (existingUserByName != null)
+                {
+                    throw new InvalidOperationException($"Username '{normalizedUsername}' đã tồn tại trong hệ thống. Vui lòng chọn username khác.");
                 }
             }
 
@@ -1083,6 +1112,34 @@ namespace sketch_tale.Application.Services
             }
 
             return await GetProfileAsync(newUser.Id);
+        }
+
+        private async Task<string> GenerateUniqueUsernameFromEmailAsync(string email)
+        {
+            var atIndex = email.IndexOf('@');
+            var rawPrefix = atIndex > 0 ? email.Substring(0, atIndex) : email;
+
+            // Chỉ giữ các ký tự hợp lệ cho ASP.NET Core Identity UserName
+            var sb = new StringBuilder();
+            foreach (var ch in rawPrefix.Trim())
+            {
+                if (char.IsLetterOrDigit(ch) || ch == '-' || ch == '.' || ch == '_' || ch == '+')
+                {
+                    sb.Append(ch);
+                }
+            }
+
+            var baseUsername = sb.Length > 0 ? sb.ToString() : "user";
+            var candidate = baseUsername;
+            int suffix = 1;
+
+            while (await _userManager.FindByNameAsync(candidate) != null)
+            {
+                candidate = $"{baseUsername}{suffix}";
+                suffix++;
+            }
+
+            return candidate;
         }
 
         // 18. ADMIN CẬP NHẬT THÔNG TIN USER

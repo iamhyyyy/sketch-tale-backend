@@ -25,7 +25,8 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
         _mapper = mapper;
         _currentUserService = currentUserService;
     }
-//Tính số lần bé nghe
+
+    // Ghi nhận bé nhấn nghe phát âm từ vựng (tự tăng lượt nghe & đánh dấu đã học)
     public async Task<ChildVocabularyProgressDto> RecordListenAsync(RecordVocabularyListenDto dto)
     {
         if (dto.VocabularyTemplateId == Guid.Empty)
@@ -54,9 +55,7 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
                 ChildProfileId = childProfileId,
                 VocabularyTemplateId = dto.VocabularyTemplateId,
                 TotalListenCount = dto.ListenIncrement,
-                TotalQuizAttempts = 0,
-                CorrectAnswersCount = 0,
-                WrongAnswersCount = 0
+                IsLearned = true
             };
 
             await _unitOfWork.ChildVocabularyProgressRepository.AddAsync(progress);
@@ -64,6 +63,7 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
         else
         {
             progress.TotalListenCount += dto.ListenIncrement;
+            progress.IsLearned = true;
             _unitOfWork.ChildVocabularyProgressRepository.Update(progress);
         }
 
@@ -71,11 +71,12 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
 
         progress.Vocabulary = vocabulary;
         var resultDto = await MapToProgressDtoAsync(progress);
-        resultDto.Message = $"Bé đã nghe từ '{vocabulary.WordVi}' tổng cộng {progress.TotalListenCount} lần! 🔊";
+        resultDto.Message = $"Bé đã nghe và học từ '{vocabulary.WordVi}' tổng cộng {progress.TotalListenCount} lần! 🔊";
         return resultDto;
     }
-//Tính số lần bé làm đúng sai
-    public async Task<ChildVocabularyProgressDto> RecordQuizAttemptAsync(RecordVocabularyQuizAttemptDto dto)
+
+    // Đánh dấu từ vựng đã học (IsLearned = true) hoặc chưa học (IsLearned = false)
+    public async Task<ChildVocabularyProgressDto> MarkLearnedAsync(MarkVocabularyLearnedDto dto)
     {
         if (dto.VocabularyTemplateId == Guid.Empty)
         {
@@ -98,25 +99,14 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
                 ChildProfileId = childProfileId,
                 VocabularyTemplateId = dto.VocabularyTemplateId,
                 TotalListenCount = 0,
-                TotalQuizAttempts = 1,
-                CorrectAnswersCount = dto.IsCorrect ? 1 : 0,
-                WrongAnswersCount = dto.IsCorrect ? 0 : 1
+                IsLearned = dto.IsLearned
             };
 
             await _unitOfWork.ChildVocabularyProgressRepository.AddAsync(progress);
         }
         else
         {
-            progress.TotalQuizAttempts += 1;
-            if (dto.IsCorrect)
-            {
-                progress.CorrectAnswersCount += 1;
-            }
-            else
-            {
-                progress.WrongAnswersCount += 1;
-            }
-
+            progress.IsLearned = dto.IsLearned;
             _unitOfWork.ChildVocabularyProgressRepository.Update(progress);
         }
 
@@ -124,9 +114,9 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
 
         progress.Vocabulary = vocabulary;
         var resultDto = await MapToProgressDtoAsync(progress);
-        resultDto.Message = dto.IsCorrect
-            ? $"Giỏi quá! Bé đã trả lời đúng từ vựng '{vocabulary.WordVi}'! 🎉"
-            : $"Chưa chính xác rồi, bé hãy nghe lại và ôn thêm từ '{vocabulary.WordVi}' nhé! 💪";
+        resultDto.Message = dto.IsLearned
+            ? $"Đã đánh dấu bé đã học từ '{vocabulary.WordVi}'! 🎉"
+            : $"Đã đánh dấu từ '{vocabulary.WordVi}' là chưa học.";
         return resultDto;
     }
 
@@ -149,9 +139,7 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
                 ChildProfileId = childProfileId,
                 VocabularyTemplateId = vocabularyTemplateId,
                 TotalListenCount = 0,
-                TotalQuizAttempts = 0,
-                CorrectAnswersCount = 0,
-                WrongAnswersCount = 0,
+                IsLearned = false,
                 Vocabulary = vocabulary
             };
             return await MapToProgressDtoAsync(emptyProgress);
@@ -173,28 +161,19 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
             dtos.Add(await MapToProgressDtoAsync(item));
         }
 
-        int totalLearned = dtos.Count;
-        int totalMastered = dtos.Count(d => d.IsMastered);
+        int totalTracked = dtos.Count;
+        int totalLearned = dtos.Count(d => d.IsLearned);
+        int totalUnlearned = totalTracked - totalLearned;
         int totalListens = dtos.Sum(d => d.TotalListenCount);
-        int totalAttempts = dtos.Sum(d => d.TotalQuizAttempts);
-        int totalCorrect = dtos.Sum(d => d.CorrectAnswersCount);
-        int totalWrong = dtos.Sum(d => d.WrongAnswersCount);
-
-        double overallAccuracy = totalAttempts > 0
-            ? Math.Round(((double)totalCorrect / totalAttempts) * 100, 1)
-            : 0.0;
 
         return new ChildVocabularySummaryDto
         {
             ChildProfileId = childProfileId,
             ChildNickName = childProfile.NickName,
+            TotalVocabulariesTracked = totalTracked,
             TotalLearnedVocabularies = totalLearned,
-            TotalMasteredVocabularies = totalMastered,
+            TotalUnlearnedVocabularies = totalUnlearned,
             TotalListenCount = totalListens,
-            TotalQuizAttempts = totalAttempts,
-            TotalCorrectAnswers = totalCorrect,
-            TotalWrongAnswers = totalWrong,
-            OverallAccuracyPercentage = overallAccuracy,
             Vocabularies = dtos
         };
     }
@@ -236,9 +215,7 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
                         ChildProfileId = childProfileId,
                         VocabularyTemplateId = vocab.Id,
                         TotalListenCount = 0,
-                        TotalQuizAttempts = 0,
-                        CorrectAnswersCount = 0,
-                        WrongAnswersCount = 0,
+                        IsLearned = false,
                         Vocabulary = vocab
                     };
                     result.Add(BuildProgressDto(emptyProgress, vocab, page, storyTitle));
@@ -280,9 +257,7 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
                     ChildProfileId = childProfileId,
                     VocabularyTemplateId = vocab.Id,
                     TotalListenCount = 0,
-                    TotalQuizAttempts = 0,
-                    CorrectAnswersCount = 0,
-                    WrongAnswersCount = 0,
+                    IsLearned = false,
                     Vocabulary = vocab
                 };
                 result.Add(BuildProgressDto(emptyProgress, vocab, page, storyTitle));
@@ -303,15 +278,13 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
         await ValidateChildAccessAsync(progress.ChildProfileId);
 
         progress.TotalListenCount = 0;
-        progress.TotalQuizAttempts = 0;
-        progress.CorrectAnswersCount = 0;
-        progress.WrongAnswersCount = 0;
+        progress.IsLearned = false;
 
         _unitOfWork.ChildVocabularyProgressRepository.Update(progress);
         await _unitOfWork.CompleteAsync();
 
         var dto = await MapToProgressDtoAsync(progress);
-        dto.Message = "Đã đặt lại tiến độ học từ vựng thành công.";
+        dto.Message = "Đã đặt lại tiến độ từ vựng về trạng thái chưa học.";
         return dto;
     }
 
@@ -339,12 +312,7 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
                 throw new ArgumentException("Không xác định được hồ sơ bé (ChildProfileId).");
             }
 
-            var childProfile = await _unitOfWork.ChildProfileRepository.GetByIdAsync(dtoChildProfileId.Value);
-            if (childProfile == null)
-            {
-                throw new KeyNotFoundException($"Hồ sơ bé với Id {dtoChildProfileId.Value} không tồn tại.");
-            }
-
+            var childProfile = await ValidateChildAccessAsync(dtoChildProfileId.Value);
             childProfileId = childProfile.Id;
         }
 
@@ -431,18 +399,6 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
         {
             dto.StoryTitle = storyTitle;
         }
-
-        dto.AccuracyPercentage = progress.TotalQuizAttempts > 0
-            ? Math.Round(((double)progress.CorrectAnswersCount / progress.TotalQuizAttempts) * 100, 1)
-            : 0.0;
-
-        // Tiêu chí đánh dấu từ vựng đã thành thạo (Mastered):
-        // - Đã nghe từ vựng ít nhất 3 lần và trả lời đúng >= 1 lần (với tỉ lệ đúng >= 80%), HOẶC
-        // - Đã làm đúng từ vựng từ 2 lần trở lên với tỉ lệ đúng >= 80%, HOẶC
-        // - Đã nghe từ vựng từ 5 lần trở lên (trong trường hợp từ vựng chỉ dùng để nghe phát âm, chưa làm quiz)
-        dto.IsMastered = (progress.CorrectAnswersCount >= 2 && dto.AccuracyPercentage >= 80.0)
-                         || (progress.TotalListenCount >= 3 && progress.CorrectAnswersCount >= 1 && dto.AccuracyPercentage >= 80.0)
-                         || (progress.TotalListenCount >= 5 && progress.TotalQuizAttempts == 0);
 
         return dto;
     }

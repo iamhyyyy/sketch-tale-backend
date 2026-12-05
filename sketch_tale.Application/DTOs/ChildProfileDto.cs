@@ -8,6 +8,7 @@ namespace sketch_tale.Application.DTOs
         //public Guid ChildProfileId { get; set; }
         public Guid ParentProfileId { get; set; }
         public string NickName { get; set; } = string.Empty;
+        public bool? Gender { get; set; }
         public string TargetAgeGroup { get; set; } = string.Empty;
         public string ReadingLevel { get; set; } = string.Empty;
         public int DailyTimeLimit { get; set; }
@@ -22,6 +23,7 @@ namespace sketch_tale.Application.DTOs
     public class UpdateChildProfileDto
     {
         public string? NickName { get; set; }
+        public bool? Gender { get; set; }
         public string? TargetAgeGroup { get; set; }
         public string? ReadingLevel { get; set; }
         public int? DailyTimeLimit { get; set; }
