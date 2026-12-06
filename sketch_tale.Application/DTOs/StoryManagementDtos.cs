@@ -72,6 +72,9 @@ namespace sketch_tale.Application.DTOs
         public bool AllowCustomCharacter { get; set; }
         public bool RequiresParentApproval { get; set; }
         public string? DefaultAssetUrl { get; set; }
+        public CharTypeCategory Category { get; set; }
+        public bool CanFly { get; set; } = false;
+        public bool CanSwim { get; set; } = false;
         public CommonStatus Status { get; set; }
     }
     public class CreateStoryRoleTemplateDto
@@ -82,6 +85,9 @@ namespace sketch_tale.Application.DTOs
         public bool AllowCustomCharacter { get; set; } = true;
         public bool RequiresParentApproval { get; set; } = false; // Sensitive Role flag
         public string? DefaultAssetUrl { get; set; }
+        public CharTypeCategory Category { get; set; }
+        public bool CanFly { get; set; } = false;
+        public bool CanSwim { get; set; } = false;
     }
     public class UpdateStoryRoleTemplateDto
     {
@@ -91,6 +97,9 @@ namespace sketch_tale.Application.DTOs
         public bool AllowCustomCharacter { get; set; }
         public bool RequiresParentApproval { get; set; }
         public string? DefaultAssetUrl { get; set; }
+        public CharTypeCategory Category { get; set; }
+        public bool CanFly { get; set; } = false;
+        public bool CanSwim { get; set; } = false;
         public CommonStatus Status { get; set; }
     }
     //CHARACTER SLOT TEMPLATE
