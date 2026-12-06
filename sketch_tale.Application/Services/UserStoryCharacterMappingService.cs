@@ -53,7 +53,7 @@ namespace sketch_tale.Application.Services
 
             var roleTemplate = await _unitOfWork.StoryRoleTemplateRepository.GetByIdAsync(item.StoryRoleTemplateId);
             if(roleTemplate == null) throw new Exception("Vai trò trên không tồn tại");
-            var character = await _unitOfWork.CharacterRepository.GetByIdAsync(item.CharacterId);
+            var character = await _unitOfWork.CharacterRepository.GetByIdIncludeCharType(item.CharacterId);
             
 
             //check nvat có tồn tại ko
