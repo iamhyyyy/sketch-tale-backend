@@ -10,5 +10,6 @@ namespace sketch_tale.Application.Interfaces.Repositories
         Task<List<Character>> GetPendingCharactersByParentIdAsync(Guid parentProfileId);
         Task<Character?> GetCharacterWithDetailsAsync(Guid characterId);
         Task<List<Character>> GetCharactersByChildIdAsync(Guid childProfileId);
+        Task<Character?> GetByIdIncludeCharType(Guid characterId);
     }
 }
