@@ -54,5 +54,12 @@ namespace sketch_tale.Infrastructure.Repositories
                 .OrderByDescending(c => c.CreatedAt)
                 .ToListAsync();
         }
+
+        public async Task<Character?> GetByIdIncludeCharType(Guid characterId)
+        {
+            return await _context.Characters
+               .Include(c => c.AICharacterGenerate)
+               .FirstOrDefaultAsync(c => c.Id == characterId);
+        }
     }
 }

@@ -61,6 +61,7 @@ public class Program
         builder.Services.AddScoped<IChildVocabularyProgressRepository, ChildVocabularyProgressRepository>();
         builder.Services.AddScoped<IChildDailyUsageLogRepository, ChildDailyUsageLogRepository>();
         builder.Services.AddScoped<IReadingLogRepository, ReadingLogRepository>();
+        builder.Services.AddScoped<IAICharacterGenerateRepository, AICharacterGenerateRepository>();
 
 
         // Đăng ký HttpClient cho GeminiAiCharacterService để gọi API Google
