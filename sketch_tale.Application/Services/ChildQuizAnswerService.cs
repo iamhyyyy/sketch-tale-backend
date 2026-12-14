@@ -91,15 +91,13 @@ public class ChildQuizAnswerService : IChildQuizAnswerService
         {
             answerEntity = new ChildQuizAnswer
             {
-                Id = Guid.NewGuid(),
                 ChildProfileId = childProfileId,
                 ReadingLogId = dto.ReadingLogId,
                 StoryQuizTemplateId = dto.StoryQuizTemplateId,
                 SelectedOptionIndex = dto.SelectedOptionIndex,
                 IsCorrect = isCorrect,
                 QuizScore = score,
-                ResponseTimeSeconds = dto.ResponseTimeSeconds,
-                CreatedAt = DateTime.UtcNow.AddHours(7)
+                ResponseTimeSeconds = dto.ResponseTimeSeconds
             };
 
             await _unitOfWork.ChildQuizAnswerRepository.AddAsync(answerEntity);
@@ -112,7 +110,7 @@ public class ChildQuizAnswerService : IChildQuizAnswerService
         var generatedStory = await _unitOfWork.Repository<GeneratedStory>().GetByIdAsync(readingLog.GeneratedStoryId);
         if (generatedStory != null)
         {
-            var quizzes = await _unitOfWork.StoryQuizTemplateRepository.GetQuizzesByStoryIdAsync(generatedStory.StoryTemplateId);
+            var quizzes = await _unitOfWork.StoryQuizTemplateRepository.GetQuizzesByStoryIdAsync(generatedStory.StoryId);
             totalQuestions = quizzes.Count();
         }
 
@@ -280,7 +278,7 @@ public class ChildQuizAnswerService : IChildQuizAnswerService
         var generatedStory = await _unitOfWork.Repository<GeneratedStory>().GetByIdAsync(generatedStoryId);
         if (generatedStory != null)
         {
-            var quizzes = await _unitOfWork.StoryQuizTemplateRepository.GetQuizzesByStoryIdAsync(generatedStory.StoryTemplateId);
+            var quizzes = await _unitOfWork.StoryQuizTemplateRepository.GetQuizzesByStoryIdAsync(generatedStory.StoryId);
             totalQuestions = quizzes.Count();
         }
 

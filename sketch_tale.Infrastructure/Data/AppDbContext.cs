@@ -43,6 +43,13 @@ public class AppDbContext : AuditIdentityDbContext<User, IdentityRole<Guid>, Gui
     public DbSet<VocabularyTemplate> VocabularyTemplates => Set<VocabularyTemplate>();
     public DbSet<StoryQuizTemplate> StoryQuizTemplates => Set<StoryQuizTemplate>();
 
+    public DbSet<StoryCustom> StoryCustoms => Set<StoryCustom>();
+    public DbSet<StoryRoleCustom> StoryRoleCustoms => Set<StoryRoleCustom>();
+    public DbSet<StoryPageCustom> StoryPageCustoms => Set<StoryPageCustom>();
+    public DbSet<CharacterSlotCustom> CharacterSlotCustoms => Set<CharacterSlotCustom>();
+    public DbSet<VocabularyCustom> VocabularyCustoms => Set<VocabularyCustom>();
+    public DbSet<StoryQuizCustom> StoryQuizCustoms => Set<StoryQuizCustom>();
+
     public DbSet<GeneratedStory> GeneratedStories => Set<GeneratedStory>();
     public DbSet<UserStoryCharacterMapping> UserStoryCharacterMappings => Set<UserStoryCharacterMapping>();
     public DbSet<ChildVocabularyProgress> ChildVocabularyProgresses => Set<ChildVocabularyProgress>();
@@ -92,6 +99,93 @@ public class AppDbContext : AuditIdentityDbContext<User, IdentityRole<Guid>, Gui
             .HasMany(c => c.StoryTemplateRecommends)
             .WithMany();
 
+        modelBuilder.Entity<StoryPageChoiceTemplate>(entity =>
+        {
+            entity.HasOne(c => c.SourcePage)
+                .WithMany(p => p.OutgoingChoices)
+                .HasForeignKey(c => c.SourcePageId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(c => c.TargetPage)
+                .WithMany(p => p.IncomingChoices)
+                .HasForeignKey(c => c.TargetPageId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<StoryPageChoiceCustom>(entity =>
+        {
+            entity.HasOne(c => c.SourcePage)
+                  .WithMany(p => p.OutgoingChoices) 
+                  .HasForeignKey(c => c.SourcePageId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(c => c.TargetPage)
+                  .WithMany(p => p.IncomingChoices)
+                  .HasForeignKey(c => c.TargetPageId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GeneratedStory>(entity =>
+        {
+            // Ràng buộc XOR: bắt buộc thuộc về Template HOẶC Custom, không được trùng hoặc trống cả hai
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_GeneratedStory_ExclusiveSource",
+                """
+                ("SourceType" = 1 AND "StoryTemplateId" IS NOT NULL AND "StoryCustomId" IS NULL AND "LastPageCustomId" IS NULL)
+                OR
+                ("SourceType" = 2 AND "StoryCustomId" IS NOT NULL AND "StoryTemplateId" IS NULL AND "LastPageTemplateId" IS NULL)
+                """
+            ));
+
+            entity.HasOne(g => g.StoryTemplate)
+                .WithMany()
+                .HasForeignKey(g => g.StoryTemplateId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(g => g.StoryCustom)
+                .WithMany()
+                .HasForeignKey(g => g.StoryCustomId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+
+            entity.HasOne(g => g.LastPageTemplate)
+                .WithMany()
+                .HasForeignKey(g => g.LastPageTemplateId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(g => g.LastPageCustom)
+                .WithMany()
+                .HasForeignKey(g => g.LastPageCustomId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<UserStoryCharacterMapping>(entity =>
+        {
+            // Ràng buộc XOR: Bắt buộc gán vào StoryRoleTemplate HOẶC StoryRoleCustom
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_UserStoryCharacterMapping_ExclusiveRole",
+                """
+                ("StoryRoleTemplateId" IS NOT NULL AND "StoryRoleCustomId" IS NULL)
+                OR
+                ("StoryRoleTemplateId" IS NULL AND "StoryRoleCustomId" IS NOT NULL)
+                """
+            ));
+
+            entity.HasOne(m => m.GeneratedStory)
+                .WithMany(g => g.UserStoryCharacterMappings)
+                .HasForeignKey(m => m.GeneratedStoryId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(m => m.StoryRoleTemplate)
+                .WithMany()
+                .HasForeignKey(m => m.StoryRoleTemplateId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(m => m.StoryRoleCustom)
+                .WithMany()
+                .HasForeignKey(m => m.StoryRoleCustomId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)

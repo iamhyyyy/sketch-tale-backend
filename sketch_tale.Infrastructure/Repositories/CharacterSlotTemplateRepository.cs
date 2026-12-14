@@ -15,7 +15,7 @@ public class CharacterSlotTemplateRepository : GenericRepository<CharacterSlotTe
     public async Task<IEnumerable<CharacterSlotTemplate>> GetSlotsByPageIdAsync(Guid pageId)
     {
         return await _dbSet
-            .Where(s => s.StoryPageId == pageId && s.Status != CommonStatus.Inactive)
+            .Where(s => s.StoryPageTemplateId == pageId && s.Status != CommonStatus.Inactive)
             .ToListAsync();
     }
 }

@@ -441,6 +441,54 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.ToTable("Characters");
                 });
 
+            modelBuilder.Entity("sketch_tale.Domain.Entities.CharacterSlotCustom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CreateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("FlipHorizontal")
+                        .HasColumnType("boolean");
+
+                    b.Property<float>("PosX")
+                        .HasColumnType("real");
+
+                    b.Property<float>("PosY")
+                        .HasColumnType("real");
+
+                    b.Property<float>("Scale")
+                        .HasColumnType("real");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("StoryPageCustomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StoryRoleCustomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UpdateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoryPageCustomId");
+
+                    b.HasIndex("StoryRoleCustomId");
+
+                    b.ToTable("CharacterSlotCustoms");
+                });
+
             modelBuilder.Entity("sketch_tale.Domain.Entities.CharacterSlotTemplate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -468,7 +516,7 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("StoryPageId")
+                    b.Property<Guid>("StoryPageTemplateId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("StoryRoleTemplateId")
@@ -482,7 +530,7 @@ namespace sketch_tale.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StoryPageId");
+                    b.HasIndex("StoryPageTemplateId");
 
                     b.HasIndex("StoryRoleTemplateId");
 
@@ -905,14 +953,29 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Property<bool>("IsFavorite")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("LastPageCustomId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("LastPageRead")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastPageTemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SourceType")
                         .HasColumnType("integer");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("StoryTemplateId")
+                    b.Property<Guid?>("StoryCustomId")
                         .HasColumnType("uuid");
+
+                    b.Property<Guid?>("StoryTemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UnlockedEndingPageIdsJson")
+                        .HasColumnType("text");
 
                     b.Property<Guid?>("UpdateBy")
                         .HasColumnType("uuid");
@@ -924,9 +987,18 @@ namespace sketch_tale.Infrastructure.Migrations
 
                     b.HasIndex("ChildProfileId");
 
+                    b.HasIndex("LastPageCustomId");
+
+                    b.HasIndex("LastPageTemplateId");
+
+                    b.HasIndex("StoryCustomId");
+
                     b.HasIndex("StoryTemplateId");
 
-                    b.ToTable("GeneratedStories");
+                    b.ToTable("GeneratedStories", t =>
+                        {
+                            t.HasCheckConstraint("CK_GeneratedStory_ExclusiveSource", "(\"SourceType\" = 1 AND \"StoryTemplateId\" IS NOT NULL AND \"StoryCustomId\" IS NULL AND \"LastPageCustomId\" IS NULL)\r\nOR\r\n(\"SourceType\" = 2 AND \"StoryCustomId\" IS NOT NULL AND \"StoryTemplateId\" IS NULL AND \"LastPageTemplateId\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("sketch_tale.Domain.Entities.ParentProfile", b =>
@@ -1077,15 +1149,9 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
-                    b.Property<int>("MatchType")
-                        .HasColumnType("integer");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
-
-                    b.Property<int>("SeverityLevel")
-                        .HasColumnType("integer");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -1116,6 +1182,9 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("DecisionTimeSeconds")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("GeneratedStoryId")
                         .HasColumnType("uuid");
 
@@ -1124,6 +1193,9 @@ namespace sketch_tale.Infrastructure.Migrations
 
                     b.Property<int>("ReadDurationSeconds")
                         .HasColumnType("integer");
+
+                    b.Property<Guid>("StoryPageChoiceTemplateId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("UpdateBy")
                         .HasColumnType("uuid");
@@ -1158,12 +1230,6 @@ namespace sketch_tale.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int>("MatchType")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("SeverityLevel")
-                        .HasColumnType("integer");
-
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -1178,7 +1244,159 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.ToTable("RestrictedKeywords");
                 });
 
-            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryPageTemplate", b =>
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryCustom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AgeGroup")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CoverImageUrl")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CreateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("EducationThemeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("TotalPageNumbers")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("UpdateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EducationThemeId");
+
+                    b.ToTable("StoryCustoms");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryPageChoiceCustom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChoiceAudioUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ChoiceIconUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ChoiceText")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CreateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("RequiredCanFly")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RequiredCanSwim")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("SourcePageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TargetPageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UpdateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourcePageId");
+
+                    b.HasIndex("TargetPageId");
+
+                    b.ToTable("StoryPageChoiceCustom");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryPageChoiceTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChoiceAudioUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ChoiceIconUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ChoiceText")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CreateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("RequiredCanFly")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RequiredCanSwim")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("SourcePageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TargetPageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UpdateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourcePageId");
+
+                    b.HasIndex("TargetPageId");
+
+                    b.ToTable("StoryPageChoiceTemplate");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryPageCustom", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -1188,7 +1406,12 @@ namespace sketch_tale.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("BackgroundUrl")
-                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ChoicePromptAudioUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ChoicePromptText")
                         .HasColumnType("text");
 
                     b.Property<string>("CompositionJson")
@@ -1200,11 +1423,74 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsEndingPage")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsStartPage")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("PageNumber")
                         .HasColumnType("integer");
 
                     b.Property<string>("RawText")
-                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("StoryCustomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UpdateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoryCustomId");
+
+                    b.ToTable("StoryPageCustoms");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryPageTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AudioNarrationUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BackgroundUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ChoicePromptAudioUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ChoicePromptText")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CompositionJson")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CreateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsEndingPage")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsStartPage")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PageNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RawText")
                         .HasColumnType("text");
 
                     b.Property<int>("Status")
@@ -1224,6 +1510,59 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.HasIndex("StoryTemplateId");
 
                     b.ToTable("StoryPageTemplates");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryQuizCustom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CorrectOptionIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("CreateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OptionsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("QuestionAudioUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("QuestionPicUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("QuestionText")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("StoryCustomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StoryPageCustomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UpdateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoryCustomId");
+
+                    b.HasIndex("StoryPageCustomId");
+
+                    b.ToTable("StoryQuizCustoms");
                 });
 
             modelBuilder.Entity("sketch_tale.Domain.Entities.StoryQuizTemplate", b =>
@@ -1258,7 +1597,10 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("StoryTemplateId")
+                    b.Property<Guid>("StoryPageTemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("StoryTemplateId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("UpdateBy")
@@ -1269,9 +1611,70 @@ namespace sketch_tale.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("StoryPageTemplateId");
+
                     b.HasIndex("StoryTemplateId");
 
                     b.ToTable("StoryQuizTemplates");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryRoleCustom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AllowCustomCharacter")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanFly")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanSwim")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("CreateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DefaultAssetUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("RequiresParentApproval")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RoleName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("StoryCustomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("StoryRoleType")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("UpdateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoryCustomId");
+
+                    b.ToTable("StoryRoleCustoms");
                 });
 
             modelBuilder.Entity("sketch_tale.Domain.Entities.StoryRoleTemplate", b =>
@@ -1592,7 +1995,10 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Property<int>("ParentApprovalStatus")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("StoryRoleTemplateId")
+                    b.Property<Guid?>("StoryRoleCustomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("StoryRoleTemplateId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("UpdateBy")
@@ -1605,9 +2011,66 @@ namespace sketch_tale.Infrastructure.Migrations
 
                     b.HasIndex("GeneratedStoryId");
 
+                    b.HasIndex("StoryRoleCustomId");
+
                     b.HasIndex("StoryRoleTemplateId");
 
-                    b.ToTable("UserStoryCharacterMappings");
+                    b.ToTable("UserStoryCharacterMappings", t =>
+                        {
+                            t.HasCheckConstraint("CK_UserStoryCharacterMapping_ExclusiveRole", "(\"StoryRoleTemplateId\" IS NOT NULL AND \"StoryRoleCustomId\" IS NULL)\r\nOR\r\n(\"StoryRoleTemplateId\" IS NULL AND \"StoryRoleCustomId\" IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.VocabularyCustom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AudioUrlEn")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("AudioUrlVi")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CreateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("IPA")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Meaning")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("StoryPageCustomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UpdateBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WordEn")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("WordVi")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoryPageCustomId");
+
+                    b.ToTable("VocabularyCustoms");
                 });
 
             modelBuilder.Entity("sketch_tale.Domain.Entities.VocabularyTemplate", b =>
@@ -1773,11 +2236,30 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Navigation("ChildProfile");
                 });
 
+            modelBuilder.Entity("sketch_tale.Domain.Entities.CharacterSlotCustom", b =>
+                {
+                    b.HasOne("sketch_tale.Domain.Entities.StoryPageCustom", "StoryPageCustom")
+                        .WithMany("CharacterSlotCustoms")
+                        .HasForeignKey("StoryPageCustomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("sketch_tale.Domain.Entities.StoryRoleCustom", "StoryRoleCustom")
+                        .WithMany()
+                        .HasForeignKey("StoryRoleCustomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("StoryPageCustom");
+
+                    b.Navigation("StoryRoleCustom");
+                });
+
             modelBuilder.Entity("sketch_tale.Domain.Entities.CharacterSlotTemplate", b =>
                 {
-                    b.HasOne("sketch_tale.Domain.Entities.StoryPageTemplate", "StoryPage")
+                    b.HasOne("sketch_tale.Domain.Entities.StoryPageTemplate", "StoryPageTemplate")
                         .WithMany("CharacterSlotTemplates")
-                        .HasForeignKey("StoryPageId")
+                        .HasForeignKey("StoryPageTemplateId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1787,7 +2269,7 @@ namespace sketch_tale.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("StoryPage");
+                    b.Navigation("StoryPageTemplate");
 
                     b.Navigation("StoryRoleTemplate");
                 });
@@ -1894,11 +2376,31 @@ namespace sketch_tale.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("sketch_tale.Domain.Entities.StoryPageCustom", "LastPageCustom")
+                        .WithMany()
+                        .HasForeignKey("LastPageCustomId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("sketch_tale.Domain.Entities.StoryPageTemplate", "LastPageTemplate")
+                        .WithMany()
+                        .HasForeignKey("LastPageTemplateId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("sketch_tale.Domain.Entities.StoryCustom", "StoryCustom")
+                        .WithMany()
+                        .HasForeignKey("StoryCustomId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("sketch_tale.Domain.Entities.StoryTemplate", "StoryTemplate")
                         .WithMany()
                         .HasForeignKey("StoryTemplateId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("LastPageCustom");
+
+                    b.Navigation("LastPageTemplate");
+
+                    b.Navigation("StoryCustom");
 
                     b.Navigation("StoryTemplate");
                 });
@@ -1960,6 +2462,66 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Navigation("Subscription");
                 });
 
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryCustom", b =>
+                {
+                    b.HasOne("sketch_tale.Domain.Entities.EducationTheme", "EducationTheme")
+                        .WithMany()
+                        .HasForeignKey("EducationThemeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EducationTheme");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryPageChoiceCustom", b =>
+                {
+                    b.HasOne("sketch_tale.Domain.Entities.StoryPageCustom", "SourcePage")
+                        .WithMany("OutgoingChoices")
+                        .HasForeignKey("SourcePageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("sketch_tale.Domain.Entities.StoryPageCustom", "TargetPage")
+                        .WithMany("IncomingChoices")
+                        .HasForeignKey("TargetPageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("SourcePage");
+
+                    b.Navigation("TargetPage");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryPageChoiceTemplate", b =>
+                {
+                    b.HasOne("sketch_tale.Domain.Entities.StoryPageTemplate", "SourcePage")
+                        .WithMany("OutgoingChoices")
+                        .HasForeignKey("SourcePageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("sketch_tale.Domain.Entities.StoryPageTemplate", "TargetPage")
+                        .WithMany("IncomingChoices")
+                        .HasForeignKey("TargetPageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("SourcePage");
+
+                    b.Navigation("TargetPage");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryPageCustom", b =>
+                {
+                    b.HasOne("sketch_tale.Domain.Entities.StoryCustom", "StoryCustom")
+                        .WithMany("StoryPageCustoms")
+                        .HasForeignKey("StoryCustomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("StoryCustom");
+                });
+
             modelBuilder.Entity("sketch_tale.Domain.Entities.StoryPageTemplate", b =>
                 {
                     b.HasOne("sketch_tale.Domain.Entities.StoryTemplate", "StoryTemplate")
@@ -1971,15 +2533,45 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Navigation("StoryTemplate");
                 });
 
-            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryQuizTemplate", b =>
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryQuizCustom", b =>
                 {
-                    b.HasOne("sketch_tale.Domain.Entities.StoryTemplate", "StoryTemplate")
-                        .WithMany("StoryQuizTemplates")
-                        .HasForeignKey("StoryTemplateId")
+                    b.HasOne("sketch_tale.Domain.Entities.StoryCustom", null)
+                        .WithMany("StoryQuizCustoms")
+                        .HasForeignKey("StoryCustomId");
+
+                    b.HasOne("sketch_tale.Domain.Entities.StoryPageCustom", "StoryPageCustom")
+                        .WithMany()
+                        .HasForeignKey("StoryPageCustomId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("StoryTemplate");
+                    b.Navigation("StoryPageCustom");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryQuizTemplate", b =>
+                {
+                    b.HasOne("sketch_tale.Domain.Entities.StoryPageTemplate", "StoryPageTemplate")
+                        .WithMany()
+                        .HasForeignKey("StoryPageTemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("sketch_tale.Domain.Entities.StoryTemplate", null)
+                        .WithMany("StoryQuizTemplates")
+                        .HasForeignKey("StoryTemplateId");
+
+                    b.Navigation("StoryPageTemplate");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryRoleCustom", b =>
+                {
+                    b.HasOne("sketch_tale.Domain.Entities.StoryCustom", "StoryCustom")
+                        .WithMany("StoryRoleCustoms")
+                        .HasForeignKey("StoryCustomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("StoryCustom");
                 });
 
             modelBuilder.Entity("sketch_tale.Domain.Entities.StoryRoleTemplate", b =>
@@ -2017,19 +2609,36 @@ namespace sketch_tale.Infrastructure.Migrations
 
             modelBuilder.Entity("sketch_tale.Domain.Entities.UserStoryCharacterMapping", b =>
                 {
-                    b.HasOne("sketch_tale.Domain.Entities.GeneratedStory", null)
+                    b.HasOne("sketch_tale.Domain.Entities.GeneratedStory", "GeneratedStory")
                         .WithMany("UserStoryCharacterMappings")
                         .HasForeignKey("GeneratedStoryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("sketch_tale.Domain.Entities.StoryRoleCustom", "StoryRoleCustom")
+                        .WithMany()
+                        .HasForeignKey("StoryRoleCustomId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("sketch_tale.Domain.Entities.StoryRoleTemplate", "StoryRoleTemplate")
                         .WithMany()
                         .HasForeignKey("StoryRoleTemplateId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("GeneratedStory");
+
+                    b.Navigation("StoryRoleCustom");
 
                     b.Navigation("StoryRoleTemplate");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.VocabularyCustom", b =>
+                {
+                    b.HasOne("sketch_tale.Domain.Entities.StoryPageCustom", null)
+                        .WithMany("VocabularyCustoms")
+                        .HasForeignKey("StoryPageCustomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("sketch_tale.Domain.Entities.VocabularyTemplate", b =>
@@ -2074,9 +2683,33 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Navigation("ChildQuizAnswers");
                 });
 
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryCustom", b =>
+                {
+                    b.Navigation("StoryPageCustoms");
+
+                    b.Navigation("StoryQuizCustoms");
+
+                    b.Navigation("StoryRoleCustoms");
+                });
+
+            modelBuilder.Entity("sketch_tale.Domain.Entities.StoryPageCustom", b =>
+                {
+                    b.Navigation("CharacterSlotCustoms");
+
+                    b.Navigation("IncomingChoices");
+
+                    b.Navigation("OutgoingChoices");
+
+                    b.Navigation("VocabularyCustoms");
+                });
+
             modelBuilder.Entity("sketch_tale.Domain.Entities.StoryPageTemplate", b =>
                 {
                     b.Navigation("CharacterSlotTemplates");
+
+                    b.Navigation("IncomingChoices");
+
+                    b.Navigation("OutgoingChoices");
 
                     b.Navigation("VocabularyTemplates");
                 });

@@ -155,7 +155,7 @@ namespace sketch_tale.UnitTests.WF03_ReadingAndLearning
             var quizId = Guid.NewGuid();
 
             var readingLog = new ReadingLog { Id = readingLogId, ChildProfileId = childId, GeneratedStoryId = genStoryId };
-            var quiz = new StoryQuizTemplate { Id = quizId, StoryTemplateId = storyTemplateId, CorrectOptionIndex = 1, Status = CommonStatus.Active };
+            var quiz = new StoryQuizTemplate { Id = quizId, StoryPageTemplateId = storyTemplateId, CorrectOptionIndex = 1, Status = CommonStatus.Active };
 
             _mockReadingLogRepo.Setup(r => r.GetByIdAsync(readingLogId)).ReturnsAsync(readingLog);
             _mockCurrentUser.Setup(u => u.UserId).Returns(childId.ToString());

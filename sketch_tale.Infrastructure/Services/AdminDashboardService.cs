@@ -464,7 +464,7 @@ public class AdminDashboardService : IAdminDashboardService
             {
                 g.Id,
                 g.ChildProfileId,
-                g.StoryTemplateId,
+                g.StoryId,
                 g.Status
             })
             .ToListAsync();
@@ -485,7 +485,7 @@ public class AdminDashboardService : IAdminDashboardService
         {
             var themeTemplates = storyTemplates.Where(s => s.EducationThemeId == theme.Id).ToList();
             var themeTemplateIds = themeTemplates.Select(s => s.Id).ToHashSet();
-            int personalizedCount = generatedStories.Count(g => themeTemplateIds.Contains(g.StoryTemplateId));
+            int personalizedCount = generatedStories.Count(g => themeTemplateIds.Contains(g.StoryId));
 
             return new StoryByThemeItemDto
             {
@@ -498,7 +498,7 @@ public class AdminDashboardService : IAdminDashboardService
             };
         }).ToList();
 
-        var genStoryToTemplateMap = generatedStories.ToDictionary(g => g.Id, g => g.StoryTemplateId);
+        var genStoryToTemplateMap = generatedStories.ToDictionary(g => g.Id, g => g.StoryId);
         var themeNameMap = themes.ToDictionary(t => t.Id, t => t.NameVi);
 
         var mostReadStories = storyTemplates

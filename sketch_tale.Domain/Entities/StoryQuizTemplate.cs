@@ -5,7 +5,7 @@ namespace sketch_tale.Domain.Entities;
 
 public class StoryQuizTemplate : BaseEntity
 {
-    public Guid StoryTemplateId { get; set; }
+    public Guid StoryPageTemplateId { get; set; }
 
     public string QuestionText { get; set; } = string.Empty;
     public string? QuestionAudioUrl { get; set; }
@@ -15,5 +15,5 @@ public class StoryQuizTemplate : BaseEntity
     public CommonStatus Status { get; set; }
 
     // Navigation Properties
-    public StoryTemplate StoryTemplate { get; set; } = null!;
+    public StoryPageTemplate StoryPageTemplate { get; set; } = null!;
 }

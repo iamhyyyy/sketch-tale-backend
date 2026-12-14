@@ -69,7 +69,7 @@ namespace sketch_tale.UnitTests.NFR05_Security
                 {
                     Id = src.Id,
                     GeneratedStoryId = src.GeneratedStoryId,
-                    StoryRoleTemplateId = src.StoryRoleTemplateId,
+                    StoryRoleTemplateId = src.StoryRoleId,
                     CharacterId = src.CharacterId,
                     ParentApprovalStatus = src.ParentApprovalStatus
                 });

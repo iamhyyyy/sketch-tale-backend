@@ -57,7 +57,7 @@ public class CharacterSlotTemplateService : ICharacterSlotTemplateService
         // 5. Tạo CharacterSlot mới
         var entity = _mapper.Map<CharacterSlotTemplate>(dto);
         entity.Id = Guid.NewGuid();
-        entity.StoryPageId = pageId;
+        entity.StoryPageTemplateId = pageId;
         entity.Status = Domain.Enums.CommonStatus.Active;
 
         await _unitOfWork.CharacterSlotTemplateRepository.AddAsync(entity);

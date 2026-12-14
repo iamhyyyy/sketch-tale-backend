@@ -80,7 +80,7 @@ public class StoryQuizTemplateService : IStoryQuizTemplateService
 
         var entity = _mapper.Map<StoryQuizTemplate>(dto);
         entity.Id = Guid.NewGuid();
-        entity.StoryTemplateId = storyId;
+        entity.StoryPageTemplateId = storyId;
         entity.Status = CommonStatus.Active;
         entity.OptionsJson = JsonSerializer.Serialize(dto.Options);
 
