@@ -51,6 +51,22 @@ namespace sketch_tale.WebApi.Controllers
             return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
         }
 
+        [HttpPatch("approve/{id}")]
+        public async Task<ActionResult> ApproveChar(Guid id)
+        {
+            var item = await _userStoryCharacterMappingService.ApproveChar(id);
+            if (!item) return NotFound();
+            return NoContent();
+        }
+
+        [HttpPatch("reject/{id}")]
+        public async Task<ActionResult> RejectChar(Guid id)
+        {
+            var item = await _userStoryCharacterMappingService.RejectChar(id);
+            if (!item) return NotFound();
+            return NoContent();
+        }
+
         [HttpPatch("{id}")]
         public async Task<ActionResult> Update(Guid id, UpdateUserStoryCharacterMappingDto dto)
         {

@@ -51,7 +51,7 @@ namespace sketch_tale.Application.Services
         {
             var item = _mapper.Map<UserStoryCharacterMapping>(dto);
 
-            var roleTemplate = await _unitOfWork.StoryRoleTemplateRepository.GetByIdAsync(item.StoryRoleTemplateId);
+            var roleTemplate = await _unitOfWork.StoryRoleTemplateRepository.GetByIdAsync(item.StoryRoleId);
             if(roleTemplate == null) throw new Exception("Vai trò trên không tồn tại");
             var character = await _unitOfWork.CharacterRepository.GetByIdIncludeCharType(item.CharacterId);
             
@@ -82,6 +82,31 @@ namespace sketch_tale.Application.Services
 
             return _mapper.Map<UserStoryCharacterMappingDto>(item);
         }
+
+        public async Task<bool> ApproveChar(Guid id)
+        {
+            var item = await _unitOfWork.UserStoryCharacterMappingRepository.GetByIdAsync(id);
+            if (item == null) return false;
+
+            item.ParentApprovalStatus = ParentApprovalStatus.Approved;
+
+            _unitOfWork.UserStoryCharacterMappingRepository.Update(item);
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
+        public async Task<bool> RejectChar(Guid id)
+        {
+            var item = await _unitOfWork.UserStoryCharacterMappingRepository.GetByIdAsync(id);
+            if (item == null) return false;
+
+            item.ParentApprovalStatus = ParentApprovalStatus.Rejected;
+
+            _unitOfWork.UserStoryCharacterMappingRepository.Update(item);
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
 
         public async Task<bool> Update(Guid id, UpdateUserStoryCharacterMappingDto dto)
         {

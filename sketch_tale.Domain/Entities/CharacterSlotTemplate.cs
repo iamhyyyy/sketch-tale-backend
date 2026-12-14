@@ -5,7 +5,7 @@ namespace sketch_tale.Domain.Entities;
 
 public class CharacterSlotTemplate : BaseEntity
 {
-    public Guid StoryPageId { get; set; }
+    public Guid StoryPageTemplateId { get; set; }
     public Guid StoryRoleTemplateId { get; set; }
 
     public float PosX { get; set; }
@@ -15,6 +15,6 @@ public class CharacterSlotTemplate : BaseEntity
     public CommonStatus Status { get; set; }
 
     // Navigation Properties
-    public StoryPageTemplate StoryPage { get; set; } = null!;
+    public StoryPageTemplate StoryPageTemplate { get; set; } = null!;
     public StoryRoleTemplate StoryRoleTemplate { get; set; } = null!;
 }

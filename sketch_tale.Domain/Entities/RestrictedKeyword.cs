@@ -6,8 +6,6 @@ public class RestrictedKeyword : BaseEntity
 {
     public string Keyword { get; set; } = null!;
     public string? Description { get; set; }
-    public Enums.MatchType MatchType { get; set; } = Enums.MatchType.Contains;
-    public SeverityLevel SeverityLevel { get; set; } = SeverityLevel.Medium;
     public ModerationAction Action { get; set; } = ModerationAction.Reject;
     public CommonStatus Status { get; set; } = CommonStatus.Draft;
 }

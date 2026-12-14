@@ -214,7 +214,7 @@ public class ReadingLogService : IReadingLogService
 
             if (generatedStory != null)
             {
-                dto.StoryTemplateId = generatedStory.StoryTemplateId;
+                dto.StoryTemplateId = generatedStory.StoryId;
                 dto.LastPageRead = generatedStory.LastPageRead;
                 dto.IsFavorite = generatedStory.IsFavorite;
 
@@ -266,7 +266,7 @@ public class ReadingLogService : IReadingLogService
         var dto = _mapper.Map<ReadingLogDto>(readingLog);
         if (generatedStory != null)
         {
-            dto.StoryTemplateId = generatedStory.StoryTemplateId;
+            dto.StoryTemplateId = generatedStory.StoryId;
             dto.CurrentPage = generatedStory.LastPageRead;
 
             if (generatedStory.StoryTemplate != null)

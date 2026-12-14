@@ -15,13 +15,13 @@ public class StoryQuizTemplateRepository : GenericRepository<StoryQuizTemplate>,
     public async Task<IEnumerable<StoryQuizTemplate>> GetQuizzesByStoryIdAsync(Guid storyId)
     {
         return await _dbSet
-            .Where(q => q.StoryTemplateId == storyId && q.Status != CommonStatus.Inactive)
+            .Where(q => q.StoryPageTemplateId == storyId && q.Status != CommonStatus.Inactive)
             .ToListAsync();
     }
     public async Task<IEnumerable<StoryQuizTemplate>> GetAllQuizzesByStoryIdAsync(Guid storyId)
     {
         return await _dbSet
-            .Where(q => q.StoryTemplateId == storyId)
+            .Where(q => q.StoryPageTemplateId == storyId)
             .ToListAsync();
     }
 }

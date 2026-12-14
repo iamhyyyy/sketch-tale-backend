@@ -98,8 +98,7 @@ public enum SeverityLevel
 public enum ModerationAction
 {
     Reject,
-    FlagForReview,
-    Mask
+    NeedReview
 }
 
 public enum ModerationStatus
