@@ -175,7 +175,7 @@ namespace sketch_tale.UnitTests.WF03_ReadingAndLearning
                     Id = a.Id,
                     ChildProfileId = a.ChildProfileId,
                     ReadingLogId = a.ReadingLogId,
-                    StoryQuizTemplateId = a.StoryQuizTemplateId,
+                    StoryQuizTemplateId = a.StoryQuizId,
                     SelectedOptionIndex = a.SelectedOptionIndex,
                     IsCorrect = a.IsCorrect,
                     QuizScore = a.QuizScore

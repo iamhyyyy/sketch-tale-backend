@@ -18,14 +18,14 @@ public class ChildVocabularyProgressRepository : GenericRepository<ChildVocabula
     public async Task<ChildVocabularyProgress?> GetByChildAndVocabularyAsync(Guid childProfileId, Guid vocabularyTemplateId)
     {
         return await _dbSet
-            .Include(p => p.Vocabulary)
+            .Include(p => p.VocabularyTemplate)
             .FirstOrDefaultAsync(p => p.ChildProfileId == childProfileId && p.VocabularyTemplateId == vocabularyTemplateId);
     }
 
     public async Task<IEnumerable<ChildVocabularyProgress>> GetByChildProfileIdAsync(Guid childProfileId)
     {
         return await _dbSet
-            .Include(p => p.Vocabulary)
+            .Include(p => p.VocabularyTemplate)
             .Where(p => p.ChildProfileId == childProfileId)
             .OrderByDescending(p => p.UpdatedAt ?? p.CreatedAt)
             .ToListAsync();
@@ -39,10 +39,10 @@ public class ChildVocabularyProgressRepository : GenericRepository<ChildVocabula
             .ToListAsync();
 
         return await _dbSet
-            .Include(p => p.Vocabulary)
+            .Include(p => p.VocabularyTemplate)
             .Where(p => p.ChildProfileId == childProfileId &&
-                        p.Vocabulary != null &&
-                        pageIds.Contains(p.Vocabulary.StoryPageTemplateId))
+                        p.VocabularyTemplate != null &&
+                        pageIds.Contains(p.VocabularyTemplate.StoryPageTemplateId))
             .OrderByDescending(p => p.UpdatedAt ?? p.CreatedAt)
             .ToListAsync();
     }
@@ -50,10 +50,10 @@ public class ChildVocabularyProgressRepository : GenericRepository<ChildVocabula
     public async Task<IEnumerable<ChildVocabularyProgress>> GetByChildAndPageAsync(Guid childProfileId, Guid storyPageTemplateId)
     {
         return await _dbSet
-            .Include(p => p.Vocabulary)
+            .Include(p => p.VocabularyTemplate)
             .Where(p => p.ChildProfileId == childProfileId &&
-                        p.Vocabulary != null &&
-                        p.Vocabulary.StoryPageTemplateId == storyPageTemplateId)
+                        p.VocabularyTemplate != null &&
+                        p.VocabularyTemplate.StoryPageTemplateId == storyPageTemplateId)
             .OrderByDescending(p => p.UpdatedAt ?? p.CreatedAt)
             .ToListAsync();
     }

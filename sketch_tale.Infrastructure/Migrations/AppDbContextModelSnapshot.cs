@@ -650,13 +650,19 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Property<Guid>("ReadingLogId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ReadingLogId1")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("ResponseTimeSeconds")
                         .HasColumnType("integer");
 
                     b.Property<int>("SelectedOptionIndex")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("StoryQuizTemplateId")
+                    b.Property<Guid?>("StoryQuizCustomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("StoryQuizTemplateId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("UpdateBy")
@@ -669,11 +675,24 @@ namespace sketch_tale.Infrastructure.Migrations
 
                     b.HasIndex("ChildProfileId");
 
-                    b.HasIndex("ReadingLogId");
+                    b.HasIndex("ReadingLogId1");
+
+                    b.HasIndex("StoryQuizCustomId");
 
                     b.HasIndex("StoryQuizTemplateId");
 
-                    b.ToTable("ChildQuizAnswers");
+                    b.HasIndex("ReadingLogId", "StoryQuizCustomId")
+                        .IsUnique()
+                        .HasFilter("\"StoryQuizCustomId\" IS NOT NULL");
+
+                    b.HasIndex("ReadingLogId", "StoryQuizTemplateId")
+                        .IsUnique()
+                        .HasFilter("\"StoryQuizTemplateId\" IS NOT NULL");
+
+                    b.ToTable("ChildQuizAnswers", t =>
+                        {
+                            t.HasCheckConstraint("CK_ChildQuizAnswer_ExclusiveQuiz", "(\"StoryQuizTemplateId\" IS NOT NULL AND \"StoryQuizCustomId\" IS NULL)\r\nOR\r\n(\"StoryQuizTemplateId\" IS NULL AND \"StoryQuizCustomId\" IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("sketch_tale.Domain.Entities.ChildVocabularyProgress", b =>
@@ -703,16 +722,30 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("VocabularyTemplateId")
+                    b.Property<Guid?>("VocabularyCustomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("VocabularyTemplateId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ChildProfileId");
+                    b.HasIndex("VocabularyCustomId");
 
                     b.HasIndex("VocabularyTemplateId");
 
-                    b.ToTable("ChildVocabularyProgresses");
+                    b.HasIndex("ChildProfileId", "VocabularyCustomId")
+                        .IsUnique()
+                        .HasFilter("\"VocabularyCustomId\" IS NOT NULL");
+
+                    b.HasIndex("ChildProfileId", "VocabularyTemplateId")
+                        .IsUnique()
+                        .HasFilter("\"VocabularyTemplateId\" IS NOT NULL");
+
+                    b.ToTable("ChildVocabularyProgresses", t =>
+                        {
+                            t.HasCheckConstraint("CK_ChildVocabularyProgress_ExclusiveVocabulary", "(\"VocabularyTemplateId\" IS NOT NULL AND \"VocabularyCustomId\" IS NULL)\r\nOR\r\n(\"VocabularyTemplateId\" IS NULL AND \"VocabularyCustomId\" IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("sketch_tale.Domain.Entities.ContentManagerProfile", b =>
@@ -2307,24 +2340,34 @@ namespace sketch_tale.Infrastructure.Migrations
                     b.HasOne("sketch_tale.Domain.Entities.ChildProfile", "Child")
                         .WithMany()
                         .HasForeignKey("ChildProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("sketch_tale.Domain.Entities.ReadingLog", "ReadingLog")
-                        .WithMany("ChildQuizAnswers")
+                        .WithMany()
                         .HasForeignKey("ReadingLogId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("sketch_tale.Domain.Entities.ReadingLog", null)
+                        .WithMany("ChildQuizAnswers")
+                        .HasForeignKey("ReadingLogId1");
+
+                    b.HasOne("sketch_tale.Domain.Entities.StoryQuizCustom", "StoryQuizCustom")
+                        .WithMany()
+                        .HasForeignKey("StoryQuizCustomId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("sketch_tale.Domain.Entities.StoryQuizTemplate", "StoryQuizTemplate")
                         .WithMany()
                         .HasForeignKey("StoryQuizTemplateId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Child");
 
                     b.Navigation("ReadingLog");
+
+                    b.Navigation("StoryQuizCustom");
 
                     b.Navigation("StoryQuizTemplate");
                 });
@@ -2337,15 +2380,21 @@ namespace sketch_tale.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("sketch_tale.Domain.Entities.VocabularyTemplate", "Vocabulary")
+                    b.HasOne("sketch_tale.Domain.Entities.VocabularyCustom", "VocabularyCustom")
+                        .WithMany()
+                        .HasForeignKey("VocabularyCustomId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("sketch_tale.Domain.Entities.VocabularyTemplate", "VocabularyTemplate")
                         .WithMany()
                         .HasForeignKey("VocabularyTemplateId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Child");
 
-                    b.Navigation("Vocabulary");
+                    b.Navigation("VocabularyCustom");
+
+                    b.Navigation("VocabularyTemplate");
                 });
 
             modelBuilder.Entity("sketch_tale.Domain.Entities.ContentManagerProfile", b =>
