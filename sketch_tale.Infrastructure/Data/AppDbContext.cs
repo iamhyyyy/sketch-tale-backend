@@ -186,6 +186,85 @@ public class AppDbContext : AuditIdentityDbContext<User, IdentityRole<Guid>, Gui
                 .HasForeignKey(m => m.StoryRoleCustomId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<ChildVocabularyProgress>(entity =>
+        {
+            // Ràng buộc XOR: Bắt buộc thuộc về VocabularyTemplate HOẶC VocabularyCustom
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_ChildVocabularyProgress_ExclusiveVocabulary",
+                """
+                ("VocabularyTemplateId" IS NOT NULL AND "VocabularyCustomId" IS NULL)
+                OR
+                ("VocabularyTemplateId" IS NULL AND "VocabularyCustomId" IS NOT NULL)
+                """
+            ));
+
+            // Unique Index chống trùng lặp tiến độ của 1 bé trên cùng 1 từ vựng
+            entity.HasIndex(p => new { p.ChildProfileId, p.VocabularyTemplateId })
+                .IsUnique()
+                .HasFilter("\"VocabularyTemplateId\" IS NOT NULL");
+
+            entity.HasIndex(p => new { p.ChildProfileId, p.VocabularyCustomId })
+                .IsUnique()
+                .HasFilter("\"VocabularyCustomId\" IS NOT NULL");
+
+            entity.HasOne(p => p.Child)
+                .WithMany()
+                .HasForeignKey(p => p.ChildProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(p => p.VocabularyTemplate)
+                .WithMany()
+                .HasForeignKey(p => p.VocabularyTemplateId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(p => p.VocabularyCustom)
+                .WithMany()
+                .HasForeignKey(p => p.VocabularyCustomId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ChildQuizAnswer>(entity =>
+        {
+            // Ràng buộc XOR: Bắt buộc thuộc về StoryQuizTemplate HOẶC StoryQuizCustom
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_ChildQuizAnswer_ExclusiveQuiz",
+                """
+                ("StoryQuizTemplateId" IS NOT NULL AND "StoryQuizCustomId" IS NULL)
+                OR
+                ("StoryQuizTemplateId" IS NULL AND "StoryQuizCustomId" IS NOT NULL)
+                """
+            ));
+
+            // Unique Index chống trùng lặp câu trả lời cho cùng 1 câu quiz trong 1 lần đọc
+            entity.HasIndex(a => new { a.ReadingLogId, a.StoryQuizTemplateId })
+                .IsUnique()
+                .HasFilter("\"StoryQuizTemplateId\" IS NOT NULL");
+
+            entity.HasIndex(a => new { a.ReadingLogId, a.StoryQuizCustomId })
+                .IsUnique()
+                .HasFilter("\"StoryQuizCustomId\" IS NOT NULL");
+
+            entity.HasOne(a => a.Child)
+                .WithMany()
+                .HasForeignKey(a => a.ChildProfileId)
+                .OnDelete(DeleteBehavior.Restrict); // Tránh multiple cascade paths qua ReadingLog
+
+            entity.HasOne(a => a.ReadingLog)
+                .WithMany()
+                .HasForeignKey(a => a.ReadingLogId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(a => a.StoryQuizTemplate)
+                .WithMany()
+                .HasForeignKey(a => a.StoryQuizTemplateId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(a => a.StoryQuizCustom)
+                .WithMany()
+                .HasForeignKey(a => a.StoryQuizCustomId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)

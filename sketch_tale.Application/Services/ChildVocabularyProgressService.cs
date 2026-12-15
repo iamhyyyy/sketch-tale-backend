@@ -69,7 +69,7 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
 
         await _unitOfWork.CompleteAsync();
 
-        progress.Vocabulary = vocabulary;
+        progress.VocabularyTemplate = vocabulary;
         var resultDto = await MapToProgressDtoAsync(progress);
         resultDto.Message = $"Bé đã nghe và học từ '{vocabulary.WordVi}' tổng cộng {progress.TotalListenCount} lần! 🔊";
         return resultDto;
@@ -112,7 +112,7 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
 
         await _unitOfWork.CompleteAsync();
 
-        progress.Vocabulary = vocabulary;
+        progress.VocabularyTemplate = vocabulary;
         var resultDto = await MapToProgressDtoAsync(progress);
         resultDto.Message = dto.IsLearned
             ? $"Đã đánh dấu bé đã học từ '{vocabulary.WordVi}'! 🎉"
@@ -135,17 +135,16 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
         {
             var emptyProgress = new ChildVocabularyProgress
             {
-                Id = Guid.Empty,
                 ChildProfileId = childProfileId,
                 VocabularyTemplateId = vocabularyTemplateId,
                 TotalListenCount = 0,
                 IsLearned = false,
-                Vocabulary = vocabulary
+                VocabularyTemplate = vocabulary
             };
             return await MapToProgressDtoAsync(emptyProgress);
         }
 
-        progress.Vocabulary ??= vocabulary;
+        progress.VocabularyTemplate ??= vocabulary;
         return await MapToProgressDtoAsync(progress);
     }
 
@@ -204,19 +203,18 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
             {
                 if (existingProgresses.TryGetValue(vocab.Id, out var progress))
                 {
-                    progress.Vocabulary ??= vocab;
+                    progress.VocabularyTemplate ??= vocab;
                     result.Add(BuildProgressDto(progress, vocab, page, storyTitle));
                 }
                 else
                 {
                     var emptyProgress = new ChildVocabularyProgress
                     {
-                        Id = Guid.Empty,
                         ChildProfileId = childProfileId,
                         VocabularyTemplateId = vocab.Id,
                         TotalListenCount = 0,
                         IsLearned = false,
-                        Vocabulary = vocab
+                        VocabularyTemplate = vocab
                     };
                     result.Add(BuildProgressDto(emptyProgress, vocab, page, storyTitle));
                 }
@@ -246,19 +244,18 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
         {
             if (existingProgresses.TryGetValue(vocab.Id, out var progress))
             {
-                progress.Vocabulary ??= vocab;
+                progress.VocabularyTemplate ??= vocab;
                 result.Add(BuildProgressDto(progress, vocab, page, storyTitle));
             }
             else
             {
                 var emptyProgress = new ChildVocabularyProgress
                 {
-                    Id = Guid.Empty,
                     ChildProfileId = childProfileId,
                     VocabularyTemplateId = vocab.Id,
                     TotalListenCount = 0,
                     IsLearned = false,
-                    Vocabulary = vocab
+                    VocabularyTemplate = vocab
                 };
                 result.Add(BuildProgressDto(emptyProgress, vocab, page, storyTitle));
             }
@@ -352,8 +349,8 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
 
     private async Task<ChildVocabularyProgressDto> MapToProgressDtoAsync(ChildVocabularyProgress progress)
     {
-        var vocab = progress.Vocabulary
-                    ?? await _unitOfWork.VocabularyTemplateRepository.GetByIdAsync(progress.VocabularyTemplateId);
+        var vocab = progress.VocabularyTemplate
+                    ?? await _unitOfWork.VocabularyTemplateRepository.GetByIdAsync(progress.VocabularyId);
 
         StoryPageTemplate? page = null;
         string? storyTitle = null;
