@@ -77,6 +77,8 @@ public class Program
             client.Timeout = TimeSpan.FromMinutes(2);
         });
 
+        builder.Services.AddHttpClient<ITtsService, AzureTtsService>();
+
         // Đăng ký các Service và Repository
         builder.Services.AddScoped<IDrawingCharacterService, DrawingCharacterService>();
         builder.Services.AddScoped<IDrawingRepository, DrawingRepository>();
@@ -84,7 +86,6 @@ public class Program
         builder.Services.AddScoped<ICharacterApprovalService, CharacterApprovalService>();
         builder.Services.AddScoped<IGeneratedStoryRepository, GeneratedStoryRepository>();
         builder.Services.AddScoped<IGeneratedStoryService, GeneratedStoryService>();
-        builder.Services.AddScoped<ICloudinaryService, CloudinaryService>();
 
         // Đăng ký Service system
         builder.Services.AddHttpContextAccessor();
@@ -115,6 +116,7 @@ public class Program
         builder.Services.AddScoped<IChildDailyUsageLogService, ChildDailyUsageLogService>();
         builder.Services.AddScoped<IReadingLogService, ReadingLogService>();
         builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+
         // Cloudinary image upload service
         builder.Services.AddScoped<ICloudinaryService, CloudinaryService>();
 
