@@ -47,6 +47,18 @@ public class StoryQuizTemplateService : IStoryQuizTemplateService
         return _mapper.Map<IEnumerable<StoryQuizTemplateDto>>(quizzes);
     }
 
+    public async Task<IEnumerable<StoryQuizTemplateDto>> GetQuizzesByPageAsync(Guid pageId)
+    {
+        var page = await _unitOfWork.StoryPageTemplateRepository.GetByIdAsync(pageId);
+        if (page == null || page.Status == CommonStatus.Inactive)
+        {
+            throw new KeyNotFoundException($"Trang truyện với Id {pageId} không tồn tại.");
+        }
+
+        var quizzes = await _unitOfWork.StoryQuizTemplateRepository.GetQuizzesByPageIdAsync(pageId);
+        return _mapper.Map<IEnumerable<StoryQuizTemplateDto>>(quizzes);
+    }
+
     public async Task<StoryQuizTemplateDto?> GetQuizByIdAsync(Guid quizId)
     {
         var quiz = await _unitOfWork.StoryQuizTemplateRepository.GetByIdAsync(quizId);
@@ -55,12 +67,13 @@ public class StoryQuizTemplateService : IStoryQuizTemplateService
         return _mapper.Map<StoryQuizTemplateDto>(quiz);
     }
 
-    public async Task<StoryQuizTemplateDto> CreateQuizAsync(Guid storyId, CreateStoryQuizTemplateDto dto, IFormFile? file = null, IFormFile? audioFile = null)
+    // Quiz giờ gắn theo trang: pageId là Id của StoryPageTemplate
+    public async Task<StoryQuizTemplateDto> CreateQuizAsync(Guid pageId, CreateStoryQuizTemplateDto dto, IFormFile? file = null, IFormFile? audioFile = null)
     {
-        var story = await _unitOfWork.StoryTemplateRepository.GetByIdAsync(storyId);
-        if (story == null || story.Status == CommonStatus.Inactive)
+        var page = await _unitOfWork.StoryPageTemplateRepository.GetByIdAsync(pageId);
+        if (page == null || page.Status == CommonStatus.Inactive)
         {
-            throw new KeyNotFoundException($"Story template với Id {storyId} không tồn tại.");
+            throw new KeyNotFoundException($"Trang truyện với Id {pageId} không tồn tại.");
         }
 
         if (string.IsNullOrWhiteSpace(dto.QuestionText))
@@ -80,7 +93,7 @@ public class StoryQuizTemplateService : IStoryQuizTemplateService
 
         var entity = _mapper.Map<StoryQuizTemplate>(dto);
         entity.Id = Guid.NewGuid();
-        entity.StoryPageTemplateId = storyId;
+        entity.StoryPageTemplateId = pageId;
         entity.Status = CommonStatus.Active;
         entity.OptionsJson = JsonSerializer.Serialize(dto.Options);
 

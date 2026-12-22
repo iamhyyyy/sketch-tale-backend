@@ -43,11 +43,15 @@ public class StoryRoleTemplateService : IStoryRoleTemplateService
     public async Task<StoryRoleTemplateDto> GetRoleByIdAsync(Guid RoleId)
     {
         var role = await _unitOfWork.StoryRoleTemplateRepository.GetByIdAsync(RoleId);
+        if (role == null || role.Status == CommonStatus.Inactive) return null!;
         return _mapper.Map<StoryRoleTemplateDto>(role);
     }
 
     public async Task<StoryRoleTemplateDto> CreateRoleAsync(Guid storyId, CreateStoryRoleTemplateDto dto, IFormFile? file = null)
     {
+        if (string.IsNullOrWhiteSpace(dto.RoleName))
+            throw new ArgumentException("Tên vai nhân vật (RoleName) không được để trống.");
+
         var story = await _unitOfWork.StoryTemplateRepository.GetByIdAsync(storyId);
         if (story == null || story.Status == Domain.Enums.CommonStatus.Inactive)
         {
@@ -77,6 +81,9 @@ public class StoryRoleTemplateService : IStoryRoleTemplateService
 
     public async Task<bool> UpdateRoleAsync(Guid roleId, UpdateStoryRoleTemplateDto dto, IFormFile? file = null)
     {
+        if (string.IsNullOrWhiteSpace(dto.RoleName))
+            throw new ArgumentException("Tên vai nhân vật (RoleName) không được để trống.");
+
         var role = await _unitOfWork.StoryRoleTemplateRepository.GetByIdAsync(roleId);
         if (role == null || role.Status == Domain.Enums.CommonStatus.Inactive) return false;
 
@@ -139,6 +146,11 @@ public class StoryRoleTemplateService : IStoryRoleTemplateService
     {
         var role = await _unitOfWork.StoryRoleTemplateRepository.GetByIdAsync(roleId);
         if (role == null || role.Status == Domain.Enums.CommonStatus.Inactive) return false;
+
+        if (await _unitOfWork.CharacterSlotTemplateRepository.HasSlotsByRoleIdAsync(roleId))
+        {
+            throw new InvalidOperationException("Không thể xoá vai nhân vật đang được gắn trên trang truyện. Vui lòng xoá các slot liên quan trước.");
+        }
 
         role.Status = Domain.Enums.CommonStatus.Inactive;
         role.UpdatedAt = DateTime.UtcNow.AddHours(7);

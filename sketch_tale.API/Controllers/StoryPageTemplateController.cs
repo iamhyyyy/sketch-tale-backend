@@ -49,13 +49,15 @@ public class StoryPageTemplateController : ControllerBase
         Guid storyId, 
         [FromForm] CreateStoryPageTemplateDto dto, 
         IFormFile? file,
-        IFormFile? audioFile)
+        IFormFile? audioFile,
+        IFormFile? choicePromptAudioFile)
     {
         try
         {
             var background = file ?? (Request.HasFormContentType ? Request.Form.Files["imageFile"] : null);
             var audio = audioFile ?? (Request.HasFormContentType ? Request.Form.Files["audio"] : null);
-            var page = await _storyPageTemplateService.CreatePageAsync(storyId, dto, background, audio);
+            var choicePromptAudio = choicePromptAudioFile ?? (Request.HasFormContentType ? Request.Form.Files["choicePromptAudio"] : null);
+            var page = await _storyPageTemplateService.CreatePageAsync(storyId, dto, background, audio, choicePromptAudio);
             return Ok(page);
         }
         catch (KeyNotFoundException ex)
@@ -75,13 +77,15 @@ public class StoryPageTemplateController : ControllerBase
         Guid id, 
         [FromForm] UpdateStoryPageTemplateDto dto, 
         IFormFile? file,
-        IFormFile? audioFile)
+        IFormFile? audioFile,
+        IFormFile? choicePromptAudioFile)
     {
         try
         {
             var background = file ?? (Request.HasFormContentType ? Request.Form.Files["imageFile"] : null);
             var audio = audioFile ?? (Request.HasFormContentType ? Request.Form.Files["audio"] : null);
-            var success = await _storyPageTemplateService.UpdatePageAsync(id, dto, background, audio);
+            var choicePromptAudio = choicePromptAudioFile ?? (Request.HasFormContentType ? Request.Form.Files["choicePromptAudio"] : null);
+            var success = await _storyPageTemplateService.UpdatePageAsync(id, dto, background, audio, choicePromptAudio);
             if (!success)
                 return NotFound(new { message = $"Trang với Id {id} không tồn tại." });
 
@@ -97,11 +101,18 @@ public class StoryPageTemplateController : ControllerBase
     [Authorize(Roles = "ContentManager,content manager")]
     public async Task<IActionResult> Delete(Guid id)
     {
-        var success = await _storyPageTemplateService.DeletePageAsync(id);
-        if (!success)
-            return NotFound(new { message = $"Trang với Id {id} không tồn tại." });
+        try
+        {
+            var success = await _storyPageTemplateService.DeletePageAsync(id);
+            if (!success)
+                return NotFound(new { message = $"Trang với Id {id} không tồn tại." });
 
-        return NoContent();
+            return NoContent();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPut("{storyId}/reorder-pages")]

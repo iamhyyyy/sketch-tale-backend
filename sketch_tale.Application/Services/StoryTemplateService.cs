@@ -2,6 +2,7 @@ using AutoMapper;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using sketch_tale.Application.DTOs;
+using sketch_tale.Application.Helpers;
 using sketch_tale.Application.Interfaces;
 using sketch_tale.Application.Interfaces.Repositories;
 using sketch_tale.Application.Interfaces.Services;
@@ -211,6 +212,14 @@ public class StoryTemplateService : IStoryTemplateService
             throw new InvalidOperationException("Câu chuyện phải có ít nhất 1 trang truyện trước khi xuất bản.");
         }
 
+        // 2.5. Kiểm tra đồ thị truyện rẽ nhánh (IsStartPage, IsEndingPage, không có trang cụt/mồ côi/kẹt)
+        var allChoices = (await _unitOfWork.StoryPageChoiceTemplateRepository.GetByStoryIdAsync(storyId)).ToList();
+        var graphErrors = StoryGraphValidator.Validate(validPages, allChoices);
+        if (graphErrors.Any())
+        {
+            throw new InvalidOperationException("Không thể xuất bản truyện vì sơ đồ trang chưa hợp lệ: " + string.Join(" | ", graphErrors));
+        }
+
         // 3. Cascade Publish: Cập nhật các StoryPageTemplate và CharacterSlotTemplate từ Draft -> Active
         int publishedPagesCount = 0;
         int publishedSlotsCount = 0;
@@ -351,7 +360,7 @@ public class StoryTemplateService : IStoryTemplateService
         if (story == null || story.Status == Domain.Enums.CommonStatus.Inactive) return false;
 
         story.Status = Domain.Enums.CommonStatus.Inactive;
-        story.UpdatedAt = DateTime.UtcNow;
+        story.UpdatedAt = DateTime.UtcNow.AddHours(7);
 
         _unitOfWork.StoryTemplateRepository.Update(story);
         await _unitOfWork.CompleteAsync();

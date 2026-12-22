@@ -21,6 +21,7 @@ public interface IUnitOfWork : IDisposable
     IUserStoryCharacterMappingRepository UserStoryCharacterMappingRepository { get; }
     IStoryTemplateRepository StoryTemplateRepository { get; }
     IStoryPageTemplateRepository StoryPageTemplateRepository { get; }
+    IStoryPageChoiceTemplateRepository StoryPageChoiceTemplateRepository { get; }
     IStoryRoleTemplateRepository StoryRoleTemplateRepository { get; }
     ICharacterSlotTemplateRepository CharacterSlotTemplateRepository { get; }
     IVocabularyTemplateRepository VocabularyTemplateRepository { get; }

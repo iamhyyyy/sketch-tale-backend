@@ -92,8 +92,16 @@ public class MappingProfile : Profile
 
         //Story_PAGE_Template
         CreateMap<CreateStoryPageTemplateDto, StoryPageTemplate>();
-        CreateMap<UpdateStoryPageTemplateDto, StoryPageTemplate>();
-        CreateMap<StoryPageTemplate, StoryPageTemplateDto>();
+        CreateMap<UpdateStoryPageTemplateDto, StoryPageTemplate>()
+            .ForMember(dest => dest.Status, opt => opt.Condition(src => src.Status.HasValue))
+            .ForMember(dest => dest.IsStartPage, opt => opt.Ignore())
+            .ForMember(dest => dest.IsEndingPage, opt => opt.Ignore())
+            .ForMember(dest => dest.ChoicePromptText, opt => opt.Ignore());
+        CreateMap<StoryPageTemplate, StoryPageTemplateDto>()
+            .ForMember(dest => dest.OutgoingChoices, opt => opt.MapFrom(src => src.OutgoingChoices.OrderBy(c => c.DisplayOrder)));
+        CreateMap<CreateStoryPageChoiceTemplateDto, StoryPageChoiceTemplate>();
+        CreateMap<StoryPageChoiceTemplate, StoryPageChoiceTemplateDto>()
+            .ForMember(dest => dest.TargetPagePageNumber, opt => opt.MapFrom(src => src.TargetPage != null ? src.TargetPage.PageNumber : 0));
 
         //Story_ROLE_Template
         CreateMap<CreateStoryRoleTemplateDto, StoryRoleTemplate>();
@@ -127,9 +135,13 @@ public class MappingProfile : Profile
             });
 
         //Vocabulary_Template
-        CreateMap<CreateVocabularyTemplateDto, VocabularyTemplate>();
-        CreateMap<UpdateVocabularyTemplateDto, VocabularyTemplate>();
-        CreateMap<VocabularyTemplate, VocabularyTemplateDto>();
+        CreateMap<CreateVocabularyTemplateDto, VocabularyTemplate>()
+            .ForMember(dest => dest.AudioUrlVi, opt => opt.MapFrom(src => src.AudioUrl ?? string.Empty));
+        CreateMap<UpdateVocabularyTemplateDto, VocabularyTemplate>()
+            .ForMember(dest => dest.AudioUrlVi, opt => opt.Condition(src => src.AudioUrl != null))
+            .ForMember(dest => dest.AudioUrlVi, opt => opt.MapFrom(src => src.AudioUrl!));
+        CreateMap<VocabularyTemplate, VocabularyTemplateDto>()
+            .ForMember(dest => dest.AudioUrl, opt => opt.MapFrom(src => src.AudioUrlVi));
 
         CreateMap<RegisterChildDto, ChildProfile>();
 
@@ -175,8 +187,31 @@ public class MappingProfile : Profile
             .ForMember(dest => dest.AiPromptUsed, opt => opt.MapFrom(src => src.AICharacterGenerate != null ? src.AICharacterGenerate.AIPromptUsed : null));
 
         // GeneratedStory
-        CreateMap<GeneratedStory, GeneratedStoryDto>();
+        CreateMap<GeneratedStory, GeneratedStoryDto>()
+            .AfterMap((src, dest) =>
+            {
+                dest.UnlockedEndingPageIds = DeserializeGuidList(src.UnlockedEndingPageIdsJson);
+            });
         // UserStoryCharacterMappings tự map qua CreateMap<UserStoryCharacterMapping, UserStoryCharacterMappingDto> ở trên
-        CreateMap<GeneratedStory, GeneratedStoryDetailsDto>();
+        CreateMap<GeneratedStory, GeneratedStoryDetailsDto>()
+            .AfterMap((src, dest) =>
+            {
+                dest.UnlockedEndingPageIds = DeserializeGuidList(src.UnlockedEndingPageIdsJson);
+            });
+    }
+
+    private static List<Guid> DeserializeGuidList(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return new List<Guid>();
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<Guid>>(json) ?? new List<Guid>();
+        }
+        catch
+        {
+            return new List<Guid>();
+        }
     }
 }

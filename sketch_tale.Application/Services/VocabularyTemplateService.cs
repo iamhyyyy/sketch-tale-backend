@@ -136,7 +136,7 @@ public class VocabularyTemplateService : IVocabularyTemplateService
             vocab.AudioUrlVi = dto.AudioUrl;
         }
 
-        vocab.UpdatedAt = DateTime.UtcNow;
+        vocab.UpdatedAt = DateTime.UtcNow.AddHours(7);
 
         _unitOfWork.VocabularyTemplateRepository.Update(vocab);
         await _unitOfWork.CompleteAsync();

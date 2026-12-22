@@ -9,8 +9,8 @@ public interface IStoryPageTemplateService
     Task<IEnumerable<StoryPageTemplateDto>> GetPagesByStoryAsync(Guid storyId);
     Task<IEnumerable<StoryPageTemplateDto>> GetAllPagesByStoryAsync(Guid storyId);
     Task<StoryPageTemplateDto> GetPageByIdAsync(Guid pageId);
-    Task<StoryPageTemplateDto> CreatePageAsync(Guid storyId, CreateStoryPageTemplateDto dto, IFormFile? imageFile = null, IFormFile? audioFile = null);
-    Task<bool> UpdatePageAsync(Guid pageId, UpdateStoryPageTemplateDto dto, IFormFile? imageFile = null, IFormFile? audioFile = null);
+    Task<StoryPageTemplateDto> CreatePageAsync(Guid storyId, CreateStoryPageTemplateDto dto, IFormFile? imageFile = null, IFormFile? audioFile = null, IFormFile? choicePromptAudioFile = null);
+    Task<bool> UpdatePageAsync(Guid pageId, UpdateStoryPageTemplateDto dto, IFormFile? imageFile = null, IFormFile? audioFile = null, IFormFile? choicePromptAudioFile = null);
     Task<bool> DeletePageAsync(Guid pageId);
     Task<bool> ReorderPagesAsync(Guid storyId, ReorderStoryPagesDto dto);
 }

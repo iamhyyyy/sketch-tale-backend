@@ -96,5 +96,78 @@ namespace sketch_tale.API.Controllers
                 return BadRequest(new { message = ex.Message });
             }
         }
+
+        [Authorize(Roles = "child,Child,parent,Parent")]
+        [HttpGet("{id}/current-page")]
+        public async Task<IActionResult> GetCurrentPage(Guid id)
+        {
+            try
+            {
+                var result = await _generatedStoryService.GetCurrentPageAsync(id);
+                return Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [Authorize(Roles = "child,Child,parent,Parent")]
+        [HttpPost("{id}/choose")]
+        public async Task<IActionResult> ChooseNextPage(Guid id, [FromBody] ChooseStoryChoiceRequestDto request)
+        {
+            try
+            {
+                var result = await _generatedStoryService.ChooseNextPageAsync(id, request);
+                return Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [Authorize(Roles = "child,Child,parent,Parent")]
+        [HttpPost("{id}/restart")]
+        public async Task<IActionResult> RestartStory(Guid id)
+        {
+            try
+            {
+                var result = await _generatedStoryService.RestartStoryAsync(id);
+                return Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
     }
 }

@@ -50,6 +50,7 @@ public class Program
         builder.Services.AddScoped<IUserStoryCharacterMappingRepository, UserStoryCharacterMappingRepository>();
         builder.Services.AddScoped<IStoryTemplateRepository, StoryTemplateRepository>();
         builder.Services.AddScoped<IStoryPageTemplateRepository, StoryPageTemplateRepository>();    
+        builder.Services.AddScoped<IStoryPageChoiceTemplateRepository, StoryPageChoiceTemplateRepository>();
         builder.Services.AddScoped<IStoryRoleTemplateRepository, StoryRoleTemplateRepository>();    
         builder.Services.AddScoped<ICharacterSlotTemplateRepository, CharacterSlotTemplateRepository>();
         builder.Services.AddScoped<IStoryQuizTemplateRepository, StoryQuizTemplateRepository>();
@@ -103,6 +104,7 @@ public class Program
         builder.Services.AddScoped<IUserStoryCharacterMappingService, UserStoryCharacterMappingService>();
         builder.Services.AddScoped<IStoryTemplateService, StoryTemplateService>();
         builder.Services.AddScoped<IStoryPageTemplateService, StoryPageTemplateService>();
+        builder.Services.AddScoped<IStoryPageChoiceTemplateService, StoryPageChoiceTemplateService>();
         builder.Services.AddScoped<IStoryRoleTemplateService, StoryRoleTemplateService>();
         builder.Services.AddScoped<ICharacterSlotTemplateService, CharacterSlotTemplateService>();
         builder.Services.AddScoped<IStoryQuizTemplateService, StoryQuizTemplateService>();
