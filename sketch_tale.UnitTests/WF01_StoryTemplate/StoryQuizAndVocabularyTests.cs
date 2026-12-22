@@ -58,7 +58,7 @@ namespace sketch_tale.UnitTests.WF01_StoryTemplate
         public async Task TC_F09_01_CreateQuizAsync_ValidDto_SerializesOptionsAndSavesActiveQuiz()
         {
             // Arrange
-            var storyId = Guid.NewGuid();
+            var pageId = Guid.NewGuid();
             var dto = new CreateStoryQuizTemplateDto
             {
                 QuestionText = "Ai là người thắng cuộc đua trong truyện Rùa và Thỏ?",
@@ -71,24 +71,25 @@ namespace sketch_tale.UnitTests.WF01_StoryTemplate
                 CorrectOptionIndex = dto.CorrectOptionIndex
             };
 
-            _mockStoryRepo.Setup(r => r.GetByIdAsync(storyId))
-                .ReturnsAsync(new StoryTemplate { Id = storyId, Status = CommonStatus.Draft });
+            _mockPageRepo.Setup(r => r.GetByIdAsync(pageId))
+                .ReturnsAsync(new StoryPageTemplate { Id = pageId, Status = CommonStatus.Draft });
             _mockMapper.Setup(m => m.Map<StoryQuizTemplate>(dto)).Returns(entity);
             _mockMapper.Setup(m => m.Map<StoryQuizTemplateDto>(entity)).Returns(new StoryQuizTemplateDto
             {
                 Id = entity.Id,
-                StoryTemplateId = storyId,
+                StoryPageTemplateId = pageId,
                 QuestionText = dto.QuestionText,
                 CorrectOptionIndex = 0,
                 Status = CommonStatus.Active
             });
 
             // Act
-            var result = await _quizService.CreateQuizAsync(storyId, dto);
+            var result = await _quizService.CreateQuizAsync(pageId, dto);
 
             // Assert
             Assert.NotNull(result);
             Assert.Equal(CommonStatus.Active, entity.Status);
+            Assert.Equal(pageId, entity.StoryPageTemplateId);
             Assert.Equal(3, result.Options.Count);
             var deserializedOptions = JsonSerializer.Deserialize<List<string>>(entity.OptionsJson);
             Assert.NotNull(deserializedOptions);
@@ -101,9 +102,9 @@ namespace sketch_tale.UnitTests.WF01_StoryTemplate
         public async Task TC_F09_02_CreateQuizAsync_InvalidCorrectOptionIndex_ThrowsArgumentException()
         {
             // Arrange: Chỉ có 2 đáp án (index 0, 1) nhưng truyền CorrectOptionIndex = 5
-            var storyId = Guid.NewGuid();
-            _mockStoryRepo.Setup(r => r.GetByIdAsync(storyId))
-                .ReturnsAsync(new StoryTemplate { Id = storyId, Status = CommonStatus.Draft });
+            var pageId = Guid.NewGuid();
+            _mockPageRepo.Setup(r => r.GetByIdAsync(pageId))
+                .ReturnsAsync(new StoryPageTemplate { Id = pageId, Status = CommonStatus.Draft });
 
             var dto = new CreateStoryQuizTemplateDto
             {
@@ -113,18 +114,18 @@ namespace sketch_tale.UnitTests.WF01_StoryTemplate
             };
 
             // Act & Assert
-            var ex = await Assert.ThrowsAsync<ArgumentException>(() => _quizService.CreateQuizAsync(storyId, dto));
+            var ex = await Assert.ThrowsAsync<ArgumentException>(() => _quizService.CreateQuizAsync(pageId, dto));
             Assert.Contains("CorrectOptionIndex", ex.Message);
             _mockQuizRepo.Verify(r => r.AddAsync(It.IsAny<StoryQuizTemplate>()), Times.Never);
         }
 
         [Fact]
-        public async Task TC_F09_03_CreateQuizAsync_StoryTemplateNotFound_ThrowsKeyNotFoundException()
+        public async Task TC_F09_03_CreateQuizAsync_StoryPageTemplateNotFound_ThrowsKeyNotFoundException()
         {
-            // Arrange: StoryTemplateId không tồn tại trong DB
-            var invalidStoryId = Guid.NewGuid();
-            _mockStoryRepo.Setup(r => r.GetByIdAsync(invalidStoryId))
-                .ReturnsAsync((StoryTemplate?)null);
+            // Arrange: StoryPageTemplateId không tồn tại trong DB
+            var invalidPageId = Guid.NewGuid();
+            _mockPageRepo.Setup(r => r.GetByIdAsync(invalidPageId))
+                .ReturnsAsync((StoryPageTemplate?)null);
 
             var dto = new CreateStoryQuizTemplateDto
             {
@@ -134,7 +135,7 @@ namespace sketch_tale.UnitTests.WF01_StoryTemplate
             };
 
             // Act & Assert
-            await Assert.ThrowsAsync<KeyNotFoundException>(() => _quizService.CreateQuizAsync(invalidStoryId, dto));
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => _quizService.CreateQuizAsync(invalidPageId, dto));
         }
 
 

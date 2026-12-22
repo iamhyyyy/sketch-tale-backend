@@ -21,6 +21,20 @@ namespace sketch_tale.Infrastructure.Repositories
             return await _context.GeneratedStories
                 .AsNoTracking()
                 .Include(g => g.StoryTemplate)
+                .Include(g => g.StoryCustom)
+                .Include(g => g.LastPageTemplate)
+                .Include(g => g.LastPageCustom)
+                .Include(g => g.UserStoryCharacterMappings)
+                    .ThenInclude(m => m.StoryRoleTemplate)
+                .Include(g => g.UserStoryCharacterMappings)
+                    .ThenInclude(m => m.StoryRoleCustom)
+                .FirstOrDefaultAsync(g => g.Id == id);
+        }
+
+        public async Task<GeneratedStory?> GetByIdForReadingAsync(Guid id)
+        {
+            return await _context.GeneratedStories
+                .Include(g => g.StoryTemplate)
                 .Include(g => g.UserStoryCharacterMappings)
                     .ThenInclude(m => m.StoryRoleTemplate)
                 .FirstOrDefaultAsync(g => g.Id == id);
@@ -31,8 +45,13 @@ namespace sketch_tale.Infrastructure.Repositories
             return await _context.GeneratedStories
                 .AsNoTracking()
                 .Include(g => g.StoryTemplate)
+                .Include(g => g.StoryCustom)
+                .Include(g => g.LastPageTemplate)
+                .Include(g => g.LastPageCustom)
                 .Include(g => g.UserStoryCharacterMappings)
                     .ThenInclude(m => m.StoryRoleTemplate)
+                .Include(g => g.UserStoryCharacterMappings)
+                    .ThenInclude(m => m.StoryRoleCustom)
                 .Where(g => g.ChildProfileId == childProfileId && g.Status != GeneratedStoryStatus.Hidden)
                 .OrderByDescending(g => g.CreatedAt)
                 .ToListAsync();

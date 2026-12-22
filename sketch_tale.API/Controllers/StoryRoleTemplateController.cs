@@ -34,9 +34,12 @@ public class StoryRoleTemplateController : ControllerBase
     }
 
     [HttpGet("role/{id}")]
-    public async Task<ActionResult<IEnumerable<StoryRoleTemplateDto>>> GetRoleById(Guid roleId)
+    public async Task<ActionResult<StoryRoleTemplateDto>> GetRoleById(Guid id)
     {
-        var role = await _storyRoleTemplateService.GetRoleByIdAsync(roleId);
+        var role = await _storyRoleTemplateService.GetRoleByIdAsync(id);
+        if (role == null)
+            return NotFound(new { message = $"Nhân vật với Id {id} không tồn tại." });
+
         return Ok(role);
     }
 
@@ -57,6 +60,10 @@ public class StoryRoleTemplateController : ControllerBase
         {
             return NotFound(new { message = ex.Message });
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPut("story-role/{id}")]
@@ -67,21 +74,35 @@ public class StoryRoleTemplateController : ControllerBase
         [FromForm] UpdateStoryRoleTemplateDto dto,
         IFormFile? file)
     {
-        var success = await _storyRoleTemplateService.UpdateRoleAsync(id, dto, file);
-        if (!success)
-            return NotFound(new { message = $"Nhân vật với Id {id} không tồn tại." });
+        try
+        {
+            var success = await _storyRoleTemplateService.UpdateRoleAsync(id, dto, file);
+            if (!success)
+                return NotFound(new { message = $"Nhân vật với Id {id} không tồn tại." });
 
-        return Ok(new { message = "Cập nhật nhân vật thành công." });
+            return Ok(new { message = "Cập nhật nhân vật thành công." });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [Authorize(Roles = "ContentManager,content manager")]
     [HttpDelete("story-role/{id}")]
     public async Task<IActionResult> DeleteRole(Guid id)
     {
-        var success = await _storyRoleTemplateService.DeleteRoleAsync(id);
-        if (!success)
-            return NotFound(new { message = $"Nhân vật với Id {id} không tồn tại." });
+        try
+        {
+            var success = await _storyRoleTemplateService.DeleteRoleAsync(id);
+            if (!success)
+                return NotFound(new { message = $"Nhân vật với Id {id} không tồn tại." });
 
-        return NoContent();
+            return NoContent();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 }

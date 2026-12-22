@@ -17,8 +17,8 @@ public class StoryPageTemplateService : IStoryPageTemplateService
     private readonly ICurrentUserService _currentUserService;
 
     public StoryPageTemplateService(
-        IUnitOfWork unitOfWork, 
-        IMapper mapper, 
+        IUnitOfWork unitOfWork,
+        IMapper mapper,
         ICloudinaryService cloudinaryService,
         ICurrentUserService currentUserService)
     {
@@ -27,37 +27,85 @@ public class StoryPageTemplateService : IStoryPageTemplateService
         _cloudinaryService = cloudinaryService;
         _currentUserService = currentUserService;
     }
-    //mới thêm GetAllPage( bao gồm tất cả status )
+
+    // Lấy toàn bộ page (bao gồm tất cả status)
     public async Task<IEnumerable<StoryPageTemplateDto>> GetAllPagesByStoryAsync(Guid storyId)
     {
         var pages = await _unitOfWork.StoryPageTemplateRepository.GetAllPagesByStoryIdAsync(storyId);
         return _mapper.Map<IEnumerable<StoryPageTemplateDto>>(pages);
     }
-    //cái này là getpages nhưng mà chỉ lấy cái nào active thôi
+
+    // Lấy các page chưa bị xoá (Draft / Active)
     public async Task<IEnumerable<StoryPageTemplateDto>> GetPagesByStoryAsync(Guid storyId)
     {
         var pages = await _unitOfWork.StoryPageTemplateRepository.GetPagesByStoryIdAsync(storyId);
         return _mapper.Map<IEnumerable<StoryPageTemplateDto>>(pages);
     }
-    //lấy page theo ID
+
+    // Lấy chi tiết page theo ID kèm các lựa chọn đi ra (OutgoingChoices)
     public async Task<StoryPageTemplateDto> GetPageByIdAsync(Guid pageId)
     {
-        var page = await _unitOfWork.StoryPageTemplateRepository.GetByIdAsync(pageId);
+        var page = await _unitOfWork.StoryPageTemplateRepository.GetByIdWithChoicesAsync(pageId);
+        if (page == null || page.Status == CommonStatus.Inactive)
+        {
+            return null!;
+        }
+
+        page.OutgoingChoices = page.OutgoingChoices
+            .Where(c => c.TargetPage == null || c.TargetPage.Status != CommonStatus.Inactive)
+            .OrderBy(c => c.DisplayOrder)
+            .ToList();
+
         return _mapper.Map<StoryPageTemplateDto>(page);
     }
 
-    public async Task<StoryPageTemplateDto> CreatePageAsync(Guid storyId, CreateStoryPageTemplateDto dto, IFormFile? imageFile = null, IFormFile? audioFile = null)
+    public async Task<StoryPageTemplateDto> CreatePageAsync(
+        Guid storyId,
+        CreateStoryPageTemplateDto dto,
+        IFormFile? imageFile = null,
+        IFormFile? audioFile = null,
+        IFormFile? choicePromptAudioFile = null)
     {
         var story = await _unitOfWork.StoryTemplateRepository.GetByIdAsync(storyId);
-        if (story == null || story.Status == Domain.Enums.CommonStatus.Inactive)
+        if (story == null || story.Status == CommonStatus.Inactive)
         {
             throw new KeyNotFoundException($"Story template with id {storyId} was not found.");
         }
 
+        var existingPages = (await _unitOfWork.StoryPageTemplateRepository.GetPagesByStoryIdAsync(storyId)).ToList();
+
         var entity = _mapper.Map<StoryPageTemplate>(dto);
         entity.StoryTemplateId = storyId;
 
-        // tăng và gán số trang tiếp theo
+        // Trang đầu tiên của truyện tự động đặt làm trang bắt đầu
+        if (!existingPages.Any())
+        {
+            entity.IsStartPage = true;
+        }
+        else if (entity.IsStartPage && existingPages.Any(p => p.IsStartPage))
+        {
+            throw new InvalidOperationException("Câu chuyện đã có trang bắt đầu. Vui lòng tắt trạng thái trang bắt đầu ở trang cũ trước.");
+        }
+
+        if (entity.IsEndingPage)
+        {
+            if (!string.IsNullOrWhiteSpace(dto.ChoicePromptText) || choicePromptAudioFile != null)
+            {
+                throw new ArgumentException("Trang kết thúc không được có câu hỏi rẽ nhánh (ChoicePrompt).");
+            }
+            entity.ChoicePromptText = null;
+            entity.ChoicePromptAudioUrl = null;
+        }
+        else
+        {
+            entity.ChoicePromptText = string.IsNullOrWhiteSpace(dto.ChoicePromptText) ? null : dto.ChoicePromptText.Trim();
+            if (choicePromptAudioFile != null)
+            {
+                entity.ChoicePromptAudioUrl = await _cloudinaryService.UploadAudioAsync(choicePromptAudioFile, "SketchTale/choice-prompts");
+            }
+        }
+
+        // PageNumber chỉ dùng làm thứ tự hiển thị khi soạn
         story.TotalPageNumbers += 1;
         entity.PageNumber = story.TotalPageNumbers;
 
@@ -69,7 +117,9 @@ public class StoryPageTemplateService : IStoryPageTemplateService
         else if (!string.IsNullOrWhiteSpace(dto.BackgroundUrl))
         {
             entity.BackgroundUrl = dto.BackgroundUrl.Trim();
-        }else {
+        }
+        else
+        {
             entity.BackgroundUrl = string.Empty;
         }
 
@@ -78,7 +128,7 @@ public class StoryPageTemplateService : IStoryPageTemplateService
             entity.AudioNarrationUrl = await _cloudinaryService.UploadAudioAsync(audioFile, "SketchTale/audios");
         }
 
-        entity.Status = Domain.Enums.CommonStatus.Draft;
+        entity.Status = CommonStatus.Draft;
 
         await _unitOfWork.StoryPageTemplateRepository.AddAsync(entity);
         _unitOfWork.StoryTemplateRepository.Update(story);
@@ -87,15 +137,77 @@ public class StoryPageTemplateService : IStoryPageTemplateService
         return _mapper.Map<StoryPageTemplateDto>(entity);
     }
 
-    public async Task<bool> UpdatePageAsync(Guid pageId, UpdateStoryPageTemplateDto dto, IFormFile? imageFile = null, IFormFile? audioFile = null)
+    public async Task<bool> UpdatePageAsync(
+        Guid pageId,
+        UpdateStoryPageTemplateDto dto,
+        IFormFile? imageFile = null,
+        IFormFile? audioFile = null,
+        IFormFile? choicePromptAudioFile = null)
     {
         var page = await _unitOfWork.StoryPageTemplateRepository.GetByIdAsync(pageId);
-        if (page == null || page.Status == Domain.Enums.CommonStatus.Inactive) return false;
+        if (page == null || page.Status == CommonStatus.Inactive) return false;
 
+        var oldRawText = page.RawText;
         var oldBackgroundUrl = page.BackgroundUrl;
         var oldAudioNarrationUrl = page.AudioNarrationUrl;
+        var oldCompositionJson = page.CompositionJson;
+        var oldIsStartPage = page.IsStartPage;
+        var oldIsEndingPage = page.IsEndingPage;
+        var oldChoicePromptText = page.ChoicePromptText;
+        var oldChoicePromptAudioUrl = page.ChoicePromptAudioUrl;
+
+        var newIsStartPage = dto.IsStartPage ?? oldIsStartPage;
+        var newIsEndingPage = dto.IsEndingPage ?? oldIsEndingPage;
+
+        if (newIsStartPage && !oldIsStartPage)
+        {
+            var existingPages = await _unitOfWork.StoryPageTemplateRepository.GetPagesByStoryIdAsync(page.StoryTemplateId);
+            if (existingPages.Any(p => p.Id != pageId && p.IsStartPage))
+            {
+                throw new InvalidOperationException("Câu chuyện đã có trang bắt đầu khác. Vui lòng tắt trang bắt đầu cũ trước.");
+            }
+        }
+
+        string? newChoicePromptText = dto.ChoicePromptText != null
+            ? (string.IsNullOrWhiteSpace(dto.ChoicePromptText) ? null : dto.ChoicePromptText.Trim())
+            : oldChoicePromptText;
+
+        if (newIsEndingPage)
+        {
+            if (await _unitOfWork.StoryPageTemplateRepository.HasOutgoingChoicesAsync(pageId))
+            {
+                throw new InvalidOperationException("Không thể đặt là trang kết thúc vì trang đang có lựa chọn đi ra.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(dto.ChoicePromptText) || choicePromptAudioFile != null)
+            {
+                throw new ArgumentException("Trang kết thúc không được có câu hỏi rẽ nhánh (ChoicePrompt).");
+            }
+
+            newChoicePromptText = null;
+        }
 
         _mapper.Map(dto, page);
+
+        if (dto.RawText == null) page.RawText = oldRawText;
+        if (dto.CompositionJson == null) page.CompositionJson = oldCompositionJson;
+
+        page.IsStartPage = newIsStartPage;
+        page.IsEndingPage = newIsEndingPage;
+        page.ChoicePromptText = newChoicePromptText;
+
+        if (newIsEndingPage)
+        {
+            page.ChoicePromptAudioUrl = null;
+        }
+        else if (choicePromptAudioFile != null)
+        {
+            page.ChoicePromptAudioUrl = await _cloudinaryService.UploadAudioAsync(choicePromptAudioFile, "SketchTale/choice-prompts");
+        }
+        else
+        {
+            page.ChoicePromptAudioUrl = oldChoicePromptAudioUrl;
+        }
 
         if (imageFile != null)
         {
@@ -160,7 +272,18 @@ public class StoryPageTemplateService : IStoryPageTemplateService
     public async Task<bool> DeletePageAsync(Guid pageId)
     {
         var page = await _unitOfWork.StoryPageTemplateRepository.GetByIdAsync(pageId);
-        if (page == null || page.Status == Domain.Enums.CommonStatus.Inactive) return false;
+        if (page == null || page.Status == CommonStatus.Inactive) return false;
+
+        if (await _unitOfWork.StoryPageTemplateRepository.HasChoicesAsync(pageId))
+        {
+            throw new InvalidOperationException("Không thể xoá trang đang có lựa chọn đi vào hoặc đi ra. Vui lòng xoá các lựa chọn liên quan trước.");
+        }
+
+        var remainingPages = (await _unitOfWork.StoryPageTemplateRepository.GetPagesByStoryIdAsync(page.StoryTemplateId)).ToList();
+        if (page.IsStartPage && remainingPages.Any(p => p.Id != page.Id))
+        {
+            throw new InvalidOperationException("Không thể xoá trang bắt đầu khi truyện vẫn còn trang khác. Vui lòng chọn trang khác làm trang bắt đầu trước.");
+        }
 
         var story = await _unitOfWork.StoryTemplateRepository.GetByIdAsync(page.StoryTemplateId);
         if (story != null && story.TotalPageNumbers > 0)
@@ -170,12 +293,11 @@ public class StoryPageTemplateService : IStoryPageTemplateService
             _unitOfWork.StoryTemplateRepository.Update(story);
         }
 
-        page.Status = Domain.Enums.CommonStatus.Inactive;
+        page.Status = CommonStatus.Inactive;
         page.UpdatedAt = DateTime.UtcNow.AddHours(7);
         _unitOfWork.StoryPageTemplateRepository.Update(page);
 
-        // Cập nhật lại số trang đứng sau trang vừa xóa
-        var remainingPages = await _unitOfWork.StoryPageTemplateRepository.GetPagesByStoryIdAsync(page.StoryTemplateId);
+        // Cập nhật lại số thứ tự hiển thị của các trang đứng sau trang vừa xóa
         var laterPages = remainingPages.Where(p => p.Id != page.Id && p.PageNumber > page.PageNumber);
         foreach (var p in laterPages)
         {
@@ -234,6 +356,4 @@ public class StoryPageTemplateService : IStoryPageTemplateService
         await _unitOfWork.CompleteAsync();
         return true;
     }
-
-    
 }

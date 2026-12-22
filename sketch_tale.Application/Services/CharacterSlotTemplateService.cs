@@ -85,7 +85,7 @@ public class CharacterSlotTemplateService : ICharacterSlotTemplateService
         if (slot == null || slot.Status == Domain.Enums.CommonStatus.Inactive) return false;
 
         slot.Status = Domain.Enums.CommonStatus.Inactive;
-        slot.UpdatedAt = DateTime.UtcNow;
+        slot.UpdatedAt = DateTime.UtcNow.AddHours(7);
 
         _unitOfWork.CharacterSlotTemplateRepository.Update(slot);
         await _unitOfWork.CompleteAsync();

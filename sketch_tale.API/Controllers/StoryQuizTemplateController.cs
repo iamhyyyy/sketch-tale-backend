@@ -47,7 +47,21 @@ public class StoryQuizTemplateController : ControllerBase
             return NotFound(new { message = ex.Message });
         }
     }
-    //lấy quizz theo id
+
+    // Lấy quiz (active) theo từng trang
+    [HttpGet("story-pages/{pageId}/quizzes")]
+    public async Task<ActionResult<IEnumerable<StoryQuizTemplateDto>>> GetQuizzesByPage(Guid pageId)
+    {
+        try
+        {
+            var quizzes = await _storyQuizTemplateService.GetQuizzesByPageAsync(pageId);
+            return Ok(quizzes);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
     [HttpGet("story-quizz/{id}")]
     public async Task<ActionResult<StoryQuizTemplateDto>> GetQuizById(Guid id)
     {
@@ -79,18 +93,18 @@ public class StoryQuizTemplateController : ControllerBase
     //    }
     //}
 
-    [HttpPost("story-template/{storyId}/quizz")]
+    [HttpPost("story-pages/{pageId}/quizz")]
     [Authorize(Roles = "ContentManager,content manager")]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<StoryQuizTemplateDto>> CreateQuizWithImage(
-        Guid storyId,
+        Guid pageId,
         [FromForm] CreateStoryQuizTemplateDto dto,
         IFormFile? file,
          IFormFile? audioFile)
     {
         try
         {
-            var quiz = await _storyQuizTemplateService.CreateQuizAsync(storyId, dto, file, audioFile);
+            var quiz = await _storyQuizTemplateService.CreateQuizAsync(pageId, dto, file, audioFile);
             return CreatedAtAction(nameof(GetQuizById), new { id = quiz.Id }, quiz);
         }
         catch (KeyNotFoundException ex)

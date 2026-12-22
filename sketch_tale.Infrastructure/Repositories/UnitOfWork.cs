@@ -26,6 +26,7 @@ public class UnitOfWork : IUnitOfWork
     private IUserStoryCharacterMappingRepository _userStoryCharacterMappingRepository = null!;
     private IStoryTemplateRepository _storyTemplateRepository = null!;
     private IStoryPageTemplateRepository _storyPageTemplateRepository = null!;
+    private IStoryPageChoiceTemplateRepository _storyPageChoiceTemplateRepository = null!;
     private IStoryRoleTemplateRepository _storyRoleTemplateRepository = null!;
     private ICharacterSlotTemplateRepository _characterSlotTemplateRepository = null!;
     private IStoryQuizTemplateRepository _storyQuizTemplateRepository = null!;
@@ -78,6 +79,7 @@ public class UnitOfWork : IUnitOfWork
     public IUserStoryCharacterMappingRepository UserStoryCharacterMappingRepository => _userStoryCharacterMappingRepository ??= new UserStoryCharacterMappingRepository(_context);
     public IStoryTemplateRepository StoryTemplateRepository => _storyTemplateRepository ??= new StoryTemplateRepository(_context);
     public IStoryPageTemplateRepository StoryPageTemplateRepository => _storyPageTemplateRepository ??= new StoryPageTemplateRepository(_context);
+    public IStoryPageChoiceTemplateRepository StoryPageChoiceTemplateRepository => _storyPageChoiceTemplateRepository ??= new StoryPageChoiceTemplateRepository(_context);
     public IParentProfileRepository ParentProfileRepository => _parentProfileRepository ??= new ParentProfileRepository(_context);
     public IChildProfileRepository ChildProfileRepository => _childProfileRepository ??= new ChildProfileRepository(_context);
     public IStoryRoleTemplateRepository StoryRoleTemplateRepository => _storyRoleTemplateRepository ??= new StoryRoleTemplateRepository(_context);

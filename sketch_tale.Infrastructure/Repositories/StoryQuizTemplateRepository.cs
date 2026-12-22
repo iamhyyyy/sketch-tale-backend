@@ -12,16 +12,32 @@ public class StoryQuizTemplateRepository : GenericRepository<StoryQuizTemplate>,
     {
     }
 
+    // Quiz giờ gắn theo trang => lọc theo truyện phải đi qua StoryPageTemplate.StoryTemplateId
     public async Task<IEnumerable<StoryQuizTemplate>> GetQuizzesByStoryIdAsync(Guid storyId)
     {
         return await _dbSet
-            .Where(q => q.StoryPageTemplateId == storyId && q.Status != CommonStatus.Inactive)
+            .Where(q => q.StoryPageTemplate.StoryTemplateId == storyId
+                        && q.Status != CommonStatus.Inactive
+                        && q.StoryPageTemplate.Status != CommonStatus.Inactive)
+            .OrderBy(q => q.StoryPageTemplate.PageNumber)
+            .ThenBy(q => q.CreatedAt)
             .ToListAsync();
     }
+
     public async Task<IEnumerable<StoryQuizTemplate>> GetAllQuizzesByStoryIdAsync(Guid storyId)
     {
         return await _dbSet
-            .Where(q => q.StoryPageTemplateId == storyId)
+            .Where(q => q.StoryPageTemplate.StoryTemplateId == storyId)
+            .OrderBy(q => q.StoryPageTemplate.PageNumber)
+            .ThenBy(q => q.CreatedAt)
+            .ToListAsync();
+    }
+
+    public async Task<IEnumerable<StoryQuizTemplate>> GetQuizzesByPageIdAsync(Guid pageId)
+    {
+        return await _dbSet
+            .Where(q => q.StoryPageTemplateId == pageId && q.Status != CommonStatus.Inactive)
+            .OrderBy(q => q.CreatedAt)
             .ToListAsync();
     }
 }
