@@ -1,23 +1,22 @@
-using Microsoft.EntityFrameworkCore;
 using sketch_tale.Application.DTOs;
+using sketch_tale.Application.Interfaces.Repositories;
 using sketch_tale.Application.Interfaces.Services;
 using sketch_tale.Domain.Enums;
-using sketch_tale.Infrastructure.Data;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace sketch_tale.Infrastructure.Services;
+namespace sketch_tale.Application.Services;
 
 public class AdminDashboardService : IAdminDashboardService
 {
-    private readonly AppDbContext _context;
+    private readonly IUnitOfWork _unitOfWork;
     private static readonly Guid FreePlanId = Guid.Parse("66666666-6666-6666-6666-666666666666");
 
-    public AdminDashboardService(AppDbContext context)
+    public AdminDashboardService(IUnitOfWork unitOfWork)
     {
-        _context = context;
+        _unitOfWork = unitOfWork;
     }
 
     // =========================================================================
@@ -27,106 +26,63 @@ public class AdminDashboardService : IAdminDashboardService
     {
         var (from, to, prevFrom, prevTo, _) = ResolveDateRange(filter);
 
-        // 1. Doanh thu (PaymentTransactions với Status == Success)
-        var allSuccessPayments = await _context.PaymentTransactions
-            .AsNoTracking()
-            .Where(p => p.Status == PaymentStatus.Success)
-            .Select(p => new { p.Amount, EffectiveDate = p.PayDate ?? p.CreatedAt, p.ParentProfileId })
-            .ToListAsync();
+        var data = await _unitOfWork.AdminDashboardRepository.GetOverviewDataAsync(FreePlanId);
 
-        decimal totalRevenueAllTime = allSuccessPayments.Sum(p => p.Amount);
-        decimal currentRevenue = allSuccessPayments.Where(p => p.EffectiveDate >= from && p.EffectiveDate <= to).Sum(p => p.Amount);
-        decimal prevRevenue = allSuccessPayments.Where(p => p.EffectiveDate >= prevFrom && p.EffectiveDate < prevTo).Sum(p => p.Amount);
+        // 1. Doanh thu (PaymentTransactions với Status == Success)
+        decimal totalRevenueAllTime = data.SuccessPayments.Sum(p => p.Amount);
+        decimal currentRevenue = data.SuccessPayments.Where(p => p.EffectiveDate >= from && p.EffectiveDate <= to).Sum(p => p.Amount);
+        decimal prevRevenue = data.SuccessPayments.Where(p => p.EffectiveDate >= prevFrom && p.EffectiveDate < prevTo).Sum(p => p.Amount);
 
         // 2. Số phụ huynh
-        var allParents = await _context.ParentProfiles
-            .AsNoTracking()
-            .Select(p => new { p.Id, p.CreatedAt, p.SubscriptionPlanId })
-            .ToListAsync();
-
-        int totalParentsAllTime = allParents.Count;
-        int currentParents = allParents.Count(p => p.CreatedAt >= from && p.CreatedAt <= to);
-        int prevParents = allParents.Count(p => p.CreatedAt >= prevFrom && p.CreatedAt < prevTo);
+        int totalParentsAllTime = data.Parents.Count;
+        int currentParents = data.Parents.Count(p => p.CreatedAt >= from && p.CreatedAt <= to);
+        int prevParents = data.Parents.Count(p => p.CreatedAt >= prevFrom && p.CreatedAt < prevTo);
 
         // 3. Số trẻ
-        var allChildren = await _context.ChildProfiles
-            .AsNoTracking()
-            .Select(c => new { c.Id, c.CreatedAt })
-            .ToListAsync();
-
-        int totalChildrenAllTime = allChildren.Count;
-        int currentChildren = allChildren.Count(c => c.CreatedAt >= from && c.CreatedAt <= to);
-        int prevChildren = allChildren.Count(c => c.CreatedAt >= prevFrom && c.CreatedAt < prevTo);
+        int totalChildrenAllTime = data.Children.Count;
+        int currentChildren = data.Children.Count(c => c.CreatedAt >= from && c.CreatedAt <= to);
+        int prevChildren = data.Children.Count(c => c.CreatedAt >= prevFrom && c.CreatedAt < prevTo);
 
         // 4. Số phụ huynh dùng gói trả phí
-        var allPaidSubscriptions = await _context.Subscriptions
-            .AsNoTracking()
-            .Include(s => s.Plan)
-            .Where(s => s.SubscriptionPlanId != FreePlanId && s.Plan.Price > 0 &&
-                        (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Expired))
-            .Select(s => new { s.ParentProfileId, s.StartDate, s.Status })
-            .ToListAsync();
-
-        var paidParentIdsFromProfile = allParents
+        var paidParentIdsFromProfile = data.Parents
             .Where(p => p.SubscriptionPlanId != FreePlanId)
             .Select(p => p.Id)
             .ToHashSet();
 
-        foreach (var sub in allPaidSubscriptions.Where(s => s.Status == SubscriptionStatus.Active))
+        foreach (var sub in data.PaidSubscriptions.Where(s => s.Status == SubscriptionStatus.Active))
         {
             paidParentIdsFromProfile.Add(sub.ParentProfileId);
         }
 
         int totalPaidParentsAllTime = paidParentIdsFromProfile.Count;
-        int currentPaidParents = allPaidSubscriptions
+        int currentPaidParents = data.PaidSubscriptions
             .Where(s => s.StartDate >= from && s.StartDate <= to)
             .Select(s => s.ParentProfileId)
-            .Union(allSuccessPayments.Where(p => p.EffectiveDate >= from && p.EffectiveDate <= to && p.Amount > 0).Select(p => p.ParentProfileId))
+            .Union(data.SuccessPayments.Where(p => p.EffectiveDate >= from && p.EffectiveDate <= to && p.Amount > 0).Select(p => p.ParentProfileId))
             .Distinct()
             .Count();
 
-        int prevPaidParents = allPaidSubscriptions
+        int prevPaidParents = data.PaidSubscriptions
             .Where(s => s.StartDate >= prevFrom && s.StartDate < prevTo)
             .Select(s => s.ParentProfileId)
-            .Union(allSuccessPayments.Where(p => p.EffectiveDate >= prevFrom && p.EffectiveDate < prevTo && p.Amount > 0).Select(p => p.ParentProfileId))
+            .Union(data.SuccessPayments.Where(p => p.EffectiveDate >= prevFrom && p.EffectiveDate < prevTo && p.Amount > 0).Select(p => p.ParentProfileId))
             .Distinct()
             .Count();
 
         // 5. Số truyện (StoryTemplates + GeneratedStories)
-        var storyTemplateDates = await _context.StoryTemplates
-            .AsNoTracking()
-            .Select(s => s.CreatedAt)
-            .ToListAsync();
-
-        var generatedStoryDates = await _context.GeneratedStories
-            .AsNoTracking()
-            .Select(g => g.CreatedAt)
-            .ToListAsync();
-
-        int totalStoriesAllTime = storyTemplateDates.Count + generatedStoryDates.Count;
-        int currentStories = storyTemplateDates.Count(d => d >= from && d <= to) + generatedStoryDates.Count(d => d >= from && d <= to);
-        int prevStories = storyTemplateDates.Count(d => d >= prevFrom && d < prevTo) + generatedStoryDates.Count(d => d >= prevFrom && d < prevTo);
+        int totalStoriesAllTime = data.StoryTemplateCreatedDates.Count + data.GeneratedStoryCreatedDates.Count;
+        int currentStories = data.StoryTemplateCreatedDates.Count(d => d >= from && d <= to) + data.GeneratedStoryCreatedDates.Count(d => d >= from && d <= to);
+        int prevStories = data.StoryTemplateCreatedDates.Count(d => d >= prevFrom && d < prevTo) + data.GeneratedStoryCreatedDates.Count(d => d >= prevFrom && d < prevTo);
 
         // 6. Lượt đọc (ReadingLogs)
-        var readingLogDates = await _context.ReadingLogs
-            .AsNoTracking()
-            .Select(r => r.CreatedAt)
-            .ToListAsync();
-
-        int totalReadingsAllTime = readingLogDates.Count;
-        int currentReadings = readingLogDates.Count(d => d >= from && d <= to);
-        int prevReadings = readingLogDates.Count(d => d >= prevFrom && d < prevTo);
+        int totalReadingsAllTime = data.ReadingLogCreatedDates.Count;
+        int currentReadings = data.ReadingLogCreatedDates.Count(d => d >= from && d <= to);
+        int prevReadings = data.ReadingLogCreatedDates.Count(d => d >= prevFrom && d < prevTo);
 
         // 7. Credit đã sử dụng (CreditTransactionLogs với ActionType == Spend)
-        var spentCredits = await _context.CreditTransactionLogs
-            .AsNoTracking()
-            .Where(c => c.ActionType == ActionType.Spend)
-            .Select(c => new { c.Amount, c.CreatedAt })
-            .ToListAsync();
-
-        int totalCreditsUsedAllTime = spentCredits.Sum(c => c.Amount);
-        int currentCreditsUsed = spentCredits.Where(c => c.CreatedAt >= from && c.CreatedAt <= to).Sum(c => c.Amount);
-        int prevCreditsUsed = spentCredits.Where(c => c.CreatedAt >= prevFrom && c.CreatedAt < prevTo).Sum(c => c.Amount);
+        int totalCreditsUsedAllTime = data.SpentCredits.Sum(c => c.Amount);
+        int currentCreditsUsed = data.SpentCredits.Where(c => c.CreatedAt >= from && c.CreatedAt <= to).Sum(c => c.Amount);
+        int prevCreditsUsed = data.SpentCredits.Where(c => c.CreatedAt >= prevFrom && c.CreatedAt < prevTo).Sum(c => c.Amount);
 
         return new DashboardOverviewDto
         {
@@ -151,24 +107,9 @@ public class AdminDashboardService : IAdminDashboardService
     {
         var (from, to, _, _, groupBy) = ResolveDateRange(filter);
 
-        var plans = await _context.SubscriptionPlans
-            .AsNoTracking()
-            .OrderBy(p => p.Price)
-            .ToListAsync();
+        var data = await _unitOfWork.AdminDashboardRepository.GetRevenueDataAsync();
 
-        var payments = await _context.PaymentTransactions
-            .AsNoTracking()
-            .Include(p => p.Subscription)
-            .Where(p => p.Status == PaymentStatus.Success)
-            .ToListAsync();
-
-        var filteredPayments = payments
-            .Select(p => new
-            {
-                Transaction = p,
-                EffectiveDate = p.PayDate ?? p.CreatedAt,
-                PlanId = p.Subscription?.SubscriptionPlanId ?? Guid.Empty
-            })
+        var filteredPayments = data.SuccessPayments
             .Where(x => x.EffectiveDate >= from && x.EffectiveDate <= to)
             .ToList();
 
@@ -178,24 +119,24 @@ public class AdminDashboardService : IAdminDashboardService
             .Select(g => new RevenueByPeriodItemDto
             {
                 Period = g.Key,
-                Revenue = g.Sum(x => x.Transaction.Amount),
+                Revenue = g.Sum(x => x.Amount),
                 TransactionsCount = g.Count(),
-                PayingParentsCount = g.Select(x => x.Transaction.ParentProfileId).Distinct().Count()
+                PayingParentsCount = g.Select(x => x.ParentProfileId).Distinct().Count()
             })
             .ToList();
 
-        var revenueByPlan = plans.Select(plan =>
+        var revenueByPlan = data.Plans.Select(plan =>
         {
-            var planTxs = filteredPayments.Where(x => x.PlanId == plan.Id).ToList();
+            var planTxs = filteredPayments.Where(x => x.SubscriptionPlanId == plan.Id).ToList();
             return new RevenueByPlanItemDto
             {
                 SubscriptionPlanId = plan.Id,
                 PlanCode = plan.Code,
                 PlanName = plan.Name,
                 PlanPrice = plan.Price,
-                TotalRevenue = planTxs.Sum(x => x.Transaction.Amount),
+                TotalRevenue = planTxs.Sum(x => x.Amount),
                 TransactionsCount = planTxs.Count,
-                PayingParentsCount = planTxs.Select(x => x.Transaction.ParentProfileId).Distinct().Count()
+                PayingParentsCount = planTxs.Select(x => x.ParentProfileId).Distinct().Count()
             };
         }).ToList();
 
@@ -204,9 +145,9 @@ public class AdminDashboardService : IAdminDashboardService
             FromDate = from,
             ToDate = to,
             GroupBy = groupBy,
-            TotalRevenue = filteredPayments.Sum(x => x.Transaction.Amount),
+            TotalRevenue = filteredPayments.Sum(x => x.Amount),
             TotalSuccessfulTransactions = filteredPayments.Count,
-            TotalPayingParents = filteredPayments.Select(x => x.Transaction.ParentProfileId).Distinct().Count(),
+            TotalPayingParents = filteredPayments.Select(x => x.ParentProfileId).Distinct().Count(),
             RevenueByTime = revenueByTime,
             RevenueByPlan = revenueByPlan
         };
@@ -219,29 +160,15 @@ public class AdminDashboardService : IAdminDashboardService
     {
         var (from, to, _, _, _) = ResolveDateRange(filter);
 
-        var plans = await _context.SubscriptionPlans
-            .AsNoTracking()
-            .OrderBy(p => p.Price)
-            .ToListAsync();
-
-        var parentProfiles = await _context.ParentProfiles
-            .AsNoTracking()
-            .Select(p => new { p.Id, p.SubscriptionPlanId })
-            .ToListAsync();
-
-        var allSubscriptions = await _context.Subscriptions
-            .AsNoTracking()
-            .Where(s => s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Expired)
-            .OrderBy(s => s.StartDate)
-            .ToListAsync();
+        var data = await _unitOfWork.AdminDashboardRepository.GetSubscriptionsDataAsync();
 
         // Xác định lượt mua đầu tiên của từng phụ huynh cho các gói trả phí để phân biệt Mua mới vs Mua tiếp (Gia hạn)
-        var firstPaidSubIdByParent = allSubscriptions
+        var firstPaidSubIdByParent = data.ActiveOrExpiredSubscriptions
             .Where(s => s.SubscriptionPlanId != FreePlanId)
             .GroupBy(s => s.ParentProfileId)
             .ToDictionary(g => g.Key, g => g.OrderBy(s => s.StartDate).First().Id);
 
-        var subsInPeriod = allSubscriptions
+        var subsInPeriod = data.ActiveOrExpiredSubscriptions
             .Where(s => s.StartDate >= from && s.StartDate <= to)
             .ToList();
 
@@ -249,9 +176,9 @@ public class AdminDashboardService : IAdminDashboardService
         int totalNewPurchases = 0;
         int totalRenewals = 0;
 
-        foreach (var plan in plans)
+        foreach (var plan in data.Plans)
         {
-            int activeParentsOnPlan = parentProfiles.Count(p => p.SubscriptionPlanId == plan.Id);
+            int activeParentsOnPlan = data.Parents.Count(p => p.SubscriptionPlanId == plan.Id);
             var planSubsInPeriod = subsInPeriod.Where(s => s.SubscriptionPlanId == plan.Id).ToList();
 
             int newPurchases = 0;
@@ -291,13 +218,13 @@ public class AdminDashboardService : IAdminDashboardService
             });
         }
 
-        int activePaidParents = parentProfiles.Count(p => p.SubscriptionPlanId != FreePlanId);
+        int activePaidParents = data.Parents.Count(p => p.SubscriptionPlanId != FreePlanId);
 
         return new DashboardSubscriptionsDto
         {
             FromDate = from,
             ToDate = to,
-            TotalParents = parentProfiles.Count,
+            TotalParents = data.Parents.Count,
             TotalActivePaidSubscriptions = activePaidParents,
             NewPurchasesInPeriod = totalNewPurchases,
             RenewalsInPeriod = totalRenewals,
@@ -312,88 +239,57 @@ public class AdminDashboardService : IAdminDashboardService
     {
         var (from, to, _, _, groupBy) = ResolveDateRange(filter);
 
-        var users = await _context.Users
-            .AsNoTracking()
-            .Select(u => new { u.Id, u.CreatedAt, u.LastLoginAt })
-            .ToListAsync();
+        var data = await _unitOfWork.AdminDashboardRepository.GetUsersDataAsync(from, to);
 
-        var roles = await _context.Roles.AsNoTracking().ToListAsync();
-        var userRoles = await _context.UserRoles.AsNoTracking().ToListAsync();
-
-        var roleCounts = roles.Select(r => new RoleUserCountDto
+        var roleCounts = data.Roles.Select(r => new RoleUserCountDto
         {
-            RoleName = r.Name ?? string.Empty,
-            UserCount = userRoles.Count(ur => ur.RoleId == r.Id)
+            RoleName = r.Name,
+            UserCount = data.UserRoles.Count(ur => ur.RoleId == r.Id)
         }).ToList();
 
-        var parents = await _context.ParentProfiles
-            .AsNoTracking()
-            .Select(p => new { p.Id, p.CreatedAt })
-            .ToListAsync();
-
-        var children = await _context.ChildProfiles
-            .AsNoTracking()
-            .Select(c => new { c.Id, c.CreatedAt })
-            .ToListAsync();
-
-        var fromDateOnly = DateOnly.FromDateTime(from);
-        var toDateOnly = DateOnly.FromDateTime(to);
-
-        var dailyUsageRaw = await _context.ChildDailyUsageLogs
-            .AsNoTracking()
-            .Where(d => d.LogDate >= fromDateOnly && d.LogDate <= toDateOnly)
-            .Select(d => new { d.ChildProfileId, d.LogDate })
-            .ToListAsync();
-
-        var dailyUsageLogs = dailyUsageRaw
+        var dailyUsageLogs = data.DailyUsageLogs
             .Select(d => new { d.ChildProfileId, DateTime = d.LogDate.ToDateTime(TimeOnly.MinValue) })
             .ToList();
 
-        var readingLogs = await _context.ReadingLogs
-            .AsNoTracking()
-            .Where(r => r.CreatedAt >= from && r.CreatedAt <= to)
-            .Select(r => new { r.ChildProfileId, r.CreatedAt })
-            .ToListAsync();
+        int newParentsInPeriod = data.Parents.Count(p => p.CreatedAt >= from && p.CreatedAt <= to);
+        int newChildrenInPeriod = data.Children.Count(c => c.CreatedAt >= from && c.CreatedAt <= to);
 
-        int newParentsInPeriod = parents.Count(p => p.CreatedAt >= from && p.CreatedAt <= to);
-        int newChildrenInPeriod = children.Count(c => c.CreatedAt >= from && c.CreatedAt <= to);
-
-        var activeUserIdsInPeriod = users
+        var activeUserIdsInPeriod = data.Users
             .Where(u => (u.LastLoginAt.HasValue && u.LastLoginAt.Value >= from && u.LastLoginAt.Value <= to)
                         || (u.CreatedAt >= from && u.CreatedAt <= to))
             .Select(u => u.Id)
             .Union(dailyUsageLogs.Select(d => d.ChildProfileId))
-            .Union(readingLogs.Select(r => r.ChildProfileId))
+            .Union(data.ReadingLogs.Select(r => r.ChildProfileId))
             .Distinct()
             .ToList();
 
         var allPeriodKeys = new HashSet<string>();
-        foreach (var p in parents.Where(p => p.CreatedAt >= from && p.CreatedAt <= to))
+        foreach (var p in data.Parents.Where(p => p.CreatedAt >= from && p.CreatedAt <= to))
             allPeriodKeys.Add(FormatPeriodKey(p.CreatedAt, groupBy));
-        foreach (var c in children.Where(c => c.CreatedAt >= from && c.CreatedAt <= to))
+        foreach (var c in data.Children.Where(c => c.CreatedAt >= from && c.CreatedAt <= to))
             allPeriodKeys.Add(FormatPeriodKey(c.CreatedAt, groupBy));
-        foreach (var u in users.Where(u => u.LastLoginAt.HasValue && u.LastLoginAt.Value >= from && u.LastLoginAt.Value <= to))
+        foreach (var u in data.Users.Where(u => u.LastLoginAt.HasValue && u.LastLoginAt.Value >= from && u.LastLoginAt.Value <= to))
             allPeriodKeys.Add(FormatPeriodKey(u.LastLoginAt!.Value, groupBy));
         foreach (var d in dailyUsageLogs)
             allPeriodKeys.Add(FormatPeriodKey(d.DateTime, groupBy));
-        foreach (var r in readingLogs)
+        foreach (var r in data.ReadingLogs)
             allPeriodKeys.Add(FormatPeriodKey(r.CreatedAt, groupBy));
 
         var activityByTime = allPeriodKeys
             .OrderBy(k => k)
             .Select(period =>
             {
-                int newP = parents.Count(p => p.CreatedAt >= from && p.CreatedAt <= to && FormatPeriodKey(p.CreatedAt, groupBy) == period);
-                int newC = children.Count(c => c.CreatedAt >= from && c.CreatedAt <= to && FormatPeriodKey(c.CreatedAt, groupBy) == period);
+                int newP = data.Parents.Count(p => p.CreatedAt >= from && p.CreatedAt <= to && FormatPeriodKey(p.CreatedAt, groupBy) == period);
+                int newC = data.Children.Count(c => c.CreatedAt >= from && c.CreatedAt <= to && FormatPeriodKey(c.CreatedAt, groupBy) == period);
 
                 var activeChildIds = dailyUsageLogs
                     .Where(d => FormatPeriodKey(d.DateTime, groupBy) == period)
                     .Select(d => d.ChildProfileId)
-                    .Union(readingLogs.Where(r => FormatPeriodKey(r.CreatedAt, groupBy) == period).Select(r => r.ChildProfileId))
+                    .Union(data.ReadingLogs.Where(r => FormatPeriodKey(r.CreatedAt, groupBy) == period).Select(r => r.ChildProfileId))
                     .Distinct()
                     .ToList();
 
-                var activeAllIds = users
+                var activeAllIds = data.Users
                     .Where(u => u.LastLoginAt.HasValue && u.LastLoginAt.Value >= from && u.LastLoginAt.Value <= to && FormatPeriodKey(u.LastLoginAt.Value, groupBy) == period)
                     .Select(u => u.Id)
                     .Union(activeChildIds)
@@ -416,9 +312,9 @@ public class AdminDashboardService : IAdminDashboardService
             FromDate = from,
             ToDate = to,
             GroupBy = groupBy,
-            TotalUsers = users.Count,
-            TotalParents = parents.Count,
-            TotalChildren = children.Count,
+            TotalUsers = data.Users.Count,
+            TotalParents = data.Parents.Count,
+            TotalChildren = data.Children.Count,
             NewParentsInPeriod = newParentsInPeriod,
             NewChildrenInPeriod = newChildrenInPeriod,
             ActiveUsersInPeriod = activeUserIdsInPeriod.Count,
@@ -434,58 +330,13 @@ public class AdminDashboardService : IAdminDashboardService
     {
         if (topLimit <= 0) topLimit = 10;
 
-        var themes = await _context.EducationThemes
-            .AsNoTracking()
-            .OrderBy(t => t.NameVi)
-            .Select(t => new
-            {
-                t.Id,
-                t.NameVi,
-                t.NameEn
-            })
-            .ToListAsync();
+        var data = await _unitOfWork.AdminDashboardRepository.GetStoriesDataAsync();
 
-        // Project các cột cần thiết của StoryTemplates để tránh phụ thuộc vào shadow foreign key
-        var storyTemplates = await _context.StoryTemplates
-            .AsNoTracking()
-            .Select(s => new
-            {
-                s.Id,
-                s.EducationThemeId,
-                s.Title,
-                s.CoverImageUrl,
-                s.Status
-            })
-            .ToListAsync();
-
-        var generatedStories = await _context.GeneratedStories
-            .AsNoTracking()
-            .Select(g => new
-            {
-                g.Id,
-                g.ChildProfileId,
-                g.StoryId,
-                g.Status
-            })
-            .ToListAsync();
-
-        var readingLogs = await _context.ReadingLogs
-            .AsNoTracking()
-            .Select(r => new
-            {
-                r.Id,
-                r.ChildProfileId,
-                r.GeneratedStoryId,
-                r.IsCompleted,
-                r.ReadDurationSeconds
-            })
-            .ToListAsync();
-
-        var storiesByTheme = themes.Select(theme =>
+        var storiesByTheme = data.Themes.Select(theme =>
         {
-            var themeTemplates = storyTemplates.Where(s => s.EducationThemeId == theme.Id).ToList();
+            var themeTemplates = data.StoryTemplates.Where(s => s.EducationThemeId == theme.Id).ToList();
             var themeTemplateIds = themeTemplates.Select(s => s.Id).ToHashSet();
-            int personalizedCount = generatedStories.Count(g => themeTemplateIds.Contains(g.StoryId));
+            int personalizedCount = data.GeneratedStories.Count(g => themeTemplateIds.Contains(g.StoryId));
 
             return new StoryByThemeItemDto
             {
@@ -498,13 +349,13 @@ public class AdminDashboardService : IAdminDashboardService
             };
         }).ToList();
 
-        var genStoryToTemplateMap = generatedStories.ToDictionary(g => g.Id, g => g.StoryId);
-        var themeNameMap = themes.ToDictionary(t => t.Id, t => t.NameVi);
+        var genStoryToTemplateMap = data.GeneratedStories.ToDictionary(g => g.Id, g => g.StoryId);
+        var themeNameMap = data.Themes.ToDictionary(t => t.Id, t => t.NameVi);
 
-        var mostReadStories = storyTemplates
+        var mostReadStories = data.StoryTemplates
             .Select(st =>
             {
-                var stReadings = readingLogs
+                var stReadings = data.ReadingLogs
                     .Where(r => genStoryToTemplateMap.TryGetValue(r.GeneratedStoryId, out var stId) && stId == st.Id)
                     .ToList();
 
@@ -528,13 +379,13 @@ public class AdminDashboardService : IAdminDashboardService
 
         return new DashboardStoriesDto
         {
-            TotalStoryTemplates = storyTemplates.Count,
-            PublishedStoryTemplates = storyTemplates.Count(s => s.Status == CommonStatus.Active),
-            DraftOrPendingStoryTemplates = storyTemplates.Count(s => s.Status == CommonStatus.Draft || s.Status == CommonStatus.Pending),
-            InactiveStoryTemplates = storyTemplates.Count(s => s.Status == CommonStatus.Inactive || s.Status == CommonStatus.Archived),
-            TotalPersonalizedStories = generatedStories.Count,
-            CompletedPersonalizedStories = generatedStories.Count(g => g.Status == GeneratedStoryStatus.Completed),
-            InProgressPersonalizedStories = generatedStories.Count(g => g.Status == GeneratedStoryStatus.InProgress),
+            TotalStoryTemplates = data.StoryTemplates.Count,
+            PublishedStoryTemplates = data.StoryTemplates.Count(s => s.Status == CommonStatus.Active),
+            DraftOrPendingStoryTemplates = data.StoryTemplates.Count(s => s.Status == CommonStatus.Draft || s.Status == CommonStatus.Pending),
+            InactiveStoryTemplates = data.StoryTemplates.Count(s => s.Status == CommonStatus.Inactive || s.Status == CommonStatus.Archived),
+            TotalPersonalizedStories = data.GeneratedStories.Count,
+            CompletedPersonalizedStories = data.GeneratedStories.Count(g => g.Status == GeneratedStoryStatus.Completed),
+            InProgressPersonalizedStories = data.GeneratedStories.Count(g => g.Status == GeneratedStoryStatus.InProgress),
             StoriesByTheme = storiesByTheme,
             MostReadStories = mostReadStories
         };
@@ -547,56 +398,33 @@ public class AdminDashboardService : IAdminDashboardService
     {
         var (from, to, _, _, groupBy) = ResolveDateRange(filter);
 
-        var readingLogs = await _context.ReadingLogs
-            .AsNoTracking()
-            .Where(r => r.CreatedAt >= from && r.CreatedAt <= to)
-            .Select(r => new
-            {
-                r.Id,
-                r.ChildProfileId,
-                r.IsCompleted,
-                r.ReadDurationSeconds,
-                r.CreatedAt
-            })
-            .ToListAsync();
+        var data = await _unitOfWork.AdminDashboardRepository.GetReadingDataAsync(from, to);
 
-        var quizAnswers = await _context.ChildQuizAnswers
-            .AsNoTracking()
-            .Where(q => q.CreatedAt >= from && q.CreatedAt <= to)
-            .Select(q => new
-            {
-                q.Id,
-                q.ReadingLogId,
-                q.IsCorrect,
-                q.CreatedAt
-            })
-            .ToListAsync();
-
-        int totalSessions = readingLogs.Count;
-        int completedSessions = readingLogs.Count(r => r.IsCompleted);
-        int participatingChildren = readingLogs.Select(r => r.ChildProfileId).Distinct().Count();
-        int totalDurationSeconds = readingLogs.Sum(r => r.ReadDurationSeconds);
+        int totalSessions = data.ReadingLogs.Count;
+        int completedSessions = data.ReadingLogs.Count(r => r.IsCompleted);
+        int participatingChildren = data.ReadingLogs.Select(r => r.ChildProfileId).Distinct().Count();
+        int totalDurationSeconds = data.ReadingLogs.Sum(r => r.ReadDurationSeconds);
 
         double completionRate = totalSessions > 0
             ? Math.Round(((double)completedSessions / totalSessions) * 100, 1)
             : 0.0;
 
-        int totalQuizzes = quizAnswers.Count;
-        int correctQuizzes = quizAnswers.Count(q => q.IsCorrect);
+        int totalQuizzes = data.QuizAnswers.Count;
+        int correctQuizzes = data.QuizAnswers.Count(q => q.IsCorrect);
         double quizAccuracy = totalQuizzes > 0
             ? Math.Round(((double)correctQuizzes / totalQuizzes) * 100, 1)
             : 0.0;
 
-        var periodKeys = readingLogs.Select(r => FormatPeriodKey(r.CreatedAt, groupBy))
-            .Union(quizAnswers.Select(q => FormatPeriodKey(q.CreatedAt, groupBy)))
+        var periodKeys = data.ReadingLogs.Select(r => FormatPeriodKey(r.CreatedAt, groupBy))
+            .Union(data.QuizAnswers.Select(q => FormatPeriodKey(q.CreatedAt, groupBy)))
             .Distinct()
             .OrderBy(k => k)
             .ToList();
 
         var readingByTime = periodKeys.Select(period =>
         {
-            var pLogs = readingLogs.Where(r => FormatPeriodKey(r.CreatedAt, groupBy) == period).ToList();
-            var pQuizzes = quizAnswers.Where(q => FormatPeriodKey(q.CreatedAt, groupBy) == period).ToList();
+            var pLogs = data.ReadingLogs.Where(r => FormatPeriodKey(r.CreatedAt, groupBy) == period).ToList();
+            var pQuizzes = data.QuizAnswers.Where(q => FormatPeriodKey(q.CreatedAt, groupBy) == period).ToList();
 
             int pTotal = pLogs.Count;
             int pCompleted = pLogs.Count(r => r.IsCompleted);
@@ -642,35 +470,15 @@ public class AdminDashboardService : IAdminDashboardService
     {
         var (from, to, _, _, groupBy) = ResolveDateRange(filter);
 
-        var aiGenerations = await _context.AICharacterGenerates
-            .AsNoTracking()
-            .Where(a => a.CreatedAt >= from && a.CreatedAt <= to)
-            .Select(a => new { a.Id, a.AIGenStatus, a.CreatedAt })
-            .ToListAsync();
+        var data = await _unitOfWork.AdminDashboardRepository.GetAiCreditsDataAsync(from, to);
 
-        var aiUsageLogs = await _context.AIUsageLogs
-            .AsNoTracking()
-            .Where(a => a.CreatedAt >= from && a.CreatedAt <= to)
-            .Select(a => new { a.ActionType, a.TokenUsed, a.CostAmount, a.CreatedAt })
-            .ToListAsync();
+        var featureNameMap = data.CreditCosts.ToDictionary(c => c.FeatureKey, c => c.FeatureNameVi, StringComparer.OrdinalIgnoreCase);
 
-        var creditLogs = await _context.CreditTransactionLogs
-            .AsNoTracking()
-            .Where(c => c.CreatedAt >= from && c.CreatedAt <= to)
-            .Select(c => new { c.ActionType, c.FeatureKey, c.Amount, c.CreatedAt })
-            .ToListAsync();
+        int totalCreditsGranted = data.CreditLogs.Where(c => c.ActionType == ActionType.TopUp).Sum(c => c.Amount);
+        int totalCreditsUsed = data.CreditLogs.Where(c => c.ActionType == ActionType.Spend).Sum(c => c.Amount);
+        int totalCreditsRefunded = data.CreditLogs.Where(c => c.ActionType == ActionType.Refund).Sum(c => c.Amount);
 
-        var creditCosts = await _context.CreditCosts
-            .AsNoTracking()
-            .ToListAsync();
-
-        var featureNameMap = creditCosts.ToDictionary(c => c.FeatureKey, c => c.FeatureNameVi, StringComparer.OrdinalIgnoreCase);
-
-        int totalCreditsGranted = creditLogs.Where(c => c.ActionType == ActionType.TopUp).Sum(c => c.Amount);
-        int totalCreditsUsed = creditLogs.Where(c => c.ActionType == ActionType.Spend).Sum(c => c.Amount);
-        int totalCreditsRefunded = creditLogs.Where(c => c.ActionType == ActionType.Refund).Sum(c => c.Amount);
-
-        var creditsByFeature = creditLogs
+        var creditsByFeature = data.CreditLogs
             .Where(c => c.ActionType == ActionType.Spend)
             .GroupBy(c => string.IsNullOrWhiteSpace(c.FeatureKey) ? "Other" : c.FeatureKey)
             .Select(g => new CreditByFeatureItemDto
@@ -684,7 +492,7 @@ public class AdminDashboardService : IAdminDashboardService
             .ToList();
 
         // Đảm bảo hiển thị đủ danh mục tính năng từ CreditCosts ngay cả khi kỳ này chưa phát sinh giao dịch
-        foreach (var cc in creditCosts)
+        foreach (var cc in data.CreditCosts)
         {
             if (!creditsByFeature.Any(f => string.Equals(f.FeatureKey, cc.FeatureKey, StringComparison.OrdinalIgnoreCase)))
             {
@@ -698,18 +506,18 @@ public class AdminDashboardService : IAdminDashboardService
             }
         }
 
-        var periodKeys = aiGenerations.Select(a => FormatPeriodKey(a.CreatedAt, groupBy))
-            .Union(aiUsageLogs.Select(a => FormatPeriodKey(a.CreatedAt, groupBy)))
-            .Union(creditLogs.Select(c => FormatPeriodKey(c.CreatedAt, groupBy)))
+        var periodKeys = data.AiGenerations.Select(a => FormatPeriodKey(a.CreatedAt, groupBy))
+            .Union(data.AiUsageLogs.Select(a => FormatPeriodKey(a.CreatedAt, groupBy)))
+            .Union(data.CreditLogs.Select(c => FormatPeriodKey(c.CreatedAt, groupBy)))
             .Distinct()
             .OrderBy(k => k)
             .ToList();
 
         var aiCreditsByTime = periodKeys.Select(period =>
         {
-            var pGen = aiGenerations.Where(a => FormatPeriodKey(a.CreatedAt, groupBy) == period).ToList();
-            var pUsage = aiUsageLogs.Where(a => FormatPeriodKey(a.CreatedAt, groupBy) == period).ToList();
-            var pCredits = creditLogs.Where(c => FormatPeriodKey(c.CreatedAt, groupBy) == period).ToList();
+            var pGen = data.AiGenerations.Where(a => FormatPeriodKey(a.CreatedAt, groupBy) == period).ToList();
+            var pUsage = data.AiUsageLogs.Where(a => FormatPeriodKey(a.CreatedAt, groupBy) == period).ToList();
+            var pCredits = data.CreditLogs.Where(c => FormatPeriodKey(c.CreatedAt, groupBy) == period).ToList();
 
             return new AiCreditByPeriodItemDto
             {
@@ -726,11 +534,11 @@ public class AdminDashboardService : IAdminDashboardService
             FromDate = from,
             ToDate = to,
             GroupBy = groupBy,
-            TotalAiGenerations = aiGenerations.Count,
-            SuccessfulAiCharacterGenerations = aiGenerations.Count(a => a.AIGenStatus == AIGenStatus.Success),
-            FailedAiCharacterGenerations = aiGenerations.Count(a => a.AIGenStatus == AIGenStatus.Failed),
-            TotalAiCostAmount = Math.Round(aiUsageLogs.Sum(a => (double)a.CostAmount), 2),
-            TotalAiTokensUsed = aiUsageLogs.Sum(a => a.TokenUsed),
+            TotalAiGenerations = data.AiGenerations.Count,
+            SuccessfulAiCharacterGenerations = data.AiGenerations.Count(a => a.AIGenStatus == AIGenStatus.Success),
+            FailedAiCharacterGenerations = data.AiGenerations.Count(a => a.AIGenStatus == AIGenStatus.Failed),
+            TotalAiCostAmount = Math.Round(data.AiUsageLogs.Sum(a => (double)a.CostAmount), 2),
+            TotalAiTokensUsed = data.AiUsageLogs.Sum(a => a.TokenUsed),
             TotalCreditsGranted = totalCreditsGranted,
             TotalCreditsUsed = totalCreditsUsed,
             TotalCreditsRefunded = totalCreditsRefunded,
@@ -744,35 +552,18 @@ public class AdminDashboardService : IAdminDashboardService
     // =========================================================================
     public async Task<DashboardModerationDto> GetModerationAsync()
     {
-        var contentReports = await _context.ContentReports
-            .AsNoTracking()
-            .Select(r => new { r.Status, r.TargetType })
-            .ToListAsync();
+        var data = await _unitOfWork.AdminDashboardRepository.GetModerationDataAsync();
 
-        var restrictedKeywords = await _context.RestrictedKeywords
-            .AsNoTracking()
-            .Select(k => k.Status)
-            .ToListAsync();
-
-        var prohibitedThemes = await _context.ProhibitedThemes
-            .AsNoTracking()
-            .Select(t => t.Status)
-            .ToListAsync();
-
-        int pendingCharactersApproval = await _context.Characters
-            .AsNoTracking()
-            .CountAsync(c => c.Status == CharacterStatus.Pending);
-
-        int pendingReports = contentReports.Count(r => r.Status == ContentReportStatus.Pending);
-        int processingReports = contentReports.Count(r => r.Status == ContentReportStatus.Processing);
-        int resolvedReports = contentReports.Count(r => r.Status == ContentReportStatus.Resolve);
-        int dismissedReports = contentReports.Count(r => r.Status == ContentReportStatus.Dismissed);
+        int pendingReports = data.ContentReports.Count(r => r.Status == ContentReportStatus.Pending);
+        int processingReports = data.ContentReports.Count(r => r.Status == ContentReportStatus.Processing);
+        int resolvedReports = data.ContentReports.Count(r => r.Status == ContentReportStatus.Resolve);
+        int dismissedReports = data.ContentReports.Count(r => r.Status == ContentReportStatus.Dismissed);
 
         var reportsByStatus = Enum.GetValues<ContentReportStatus>()
             .Select(st => new ReportStatusBreakdownDto
             {
                 Status = st.ToString(),
-                Count = contentReports.Count(r => r.Status == st)
+                Count = data.ContentReports.Count(r => r.Status == st)
             })
             .ToList();
 
@@ -780,25 +571,25 @@ public class AdminDashboardService : IAdminDashboardService
             .Select(tt => new ReportTargetBreakdownDto
             {
                 TargetType = tt.ToString(),
-                Count = contentReports.Count(r => r.TargetType == tt)
+                Count = data.ContentReports.Count(r => r.TargetType == tt)
             })
             .ToList();
 
         return new DashboardModerationDto
         {
-            TotalContentReports = contentReports.Count,
+            TotalContentReports = data.ContentReports.Count,
             PendingReportsCount = pendingReports,
             ProcessingReportsCount = processingReports,
             ResolvedReportsCount = resolvedReports,
             DismissedReportsCount = dismissedReports,
             TotalHandledReportsCount = resolvedReports + dismissedReports,
-            TotalRestrictedKeywords = restrictedKeywords.Count,
-            PendingRestrictedKeywordsCount = restrictedKeywords.Count(s => s == CommonStatus.Draft || s == CommonStatus.Pending),
-            ActiveRestrictedKeywordsCount = restrictedKeywords.Count(s => s == CommonStatus.Active),
-            TotalProhibitedThemes = prohibitedThemes.Count,
-            PendingProhibitedThemesCount = prohibitedThemes.Count(s => s == CommonStatus.Draft || s == CommonStatus.Pending),
-            ActiveProhibitedThemesCount = prohibitedThemes.Count(s => s == CommonStatus.Active),
-            TotalPendingCharactersApprovalCount = pendingCharactersApproval,
+            TotalRestrictedKeywords = data.RestrictedKeywordStatuses.Count,
+            PendingRestrictedKeywordsCount = data.RestrictedKeywordStatuses.Count(s => s == CommonStatus.Draft || s == CommonStatus.Pending),
+            ActiveRestrictedKeywordsCount = data.RestrictedKeywordStatuses.Count(s => s == CommonStatus.Active),
+            TotalProhibitedThemes = data.ProhibitedThemeStatuses.Count,
+            PendingProhibitedThemesCount = data.ProhibitedThemeStatuses.Count(s => s == CommonStatus.Draft || s == CommonStatus.Pending),
+            ActiveProhibitedThemesCount = data.ProhibitedThemeStatuses.Count(s => s == CommonStatus.Active),
+            TotalPendingCharactersApprovalCount = data.PendingCharactersApprovalCount,
             ReportsByStatus = reportsByStatus,
             ReportsByTargetType = reportsByTarget
         };

@@ -34,6 +34,7 @@ public class ReadingLogRepository : GenericRepository<ReadingLog>, IReadingLogRe
     {
         return await _context.GeneratedStories
             .Include(g => g.StoryTemplate)
+            .Include(g => g.StoryCustom)
             .FirstOrDefaultAsync(g => g.Id == generatedStoryId);
     }
 

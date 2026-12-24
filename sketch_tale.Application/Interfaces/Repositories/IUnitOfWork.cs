@@ -37,4 +37,5 @@ public interface IUnitOfWork : IDisposable
     ICharacterRepository CharacterRepository { get; }
     IGeneratedStoryRepository GeneratedStoryRepository { get; }
     IAICharacterGenerateRepository AICharacterGenerateRepository { get; }
+    IAdminDashboardRepository AdminDashboardRepository { get; }
 }

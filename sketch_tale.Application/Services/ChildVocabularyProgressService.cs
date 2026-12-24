@@ -3,6 +3,7 @@ using sketch_tale.Application.DTOs;
 using sketch_tale.Application.Interfaces.Repositories;
 using sketch_tale.Application.Interfaces.Services;
 using sketch_tale.Domain.Entities;
+using sketch_tale.Domain.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -177,7 +178,10 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
         };
     }
 
-    public async Task<IEnumerable<ChildVocabularyProgressDto>> GetProgressByChildAndStoryAsync(Guid childProfileId, Guid storyTemplateId)
+    public async Task<IEnumerable<ChildVocabularyProgressDto>> GetProgressByChildAndStoryAsync(
+        Guid childProfileId,
+        Guid storyTemplateId,
+        List<Guid>? visitedPageIds = null)
     {
         await ValidateChildAccessAsync(childProfileId);
 
@@ -187,38 +191,39 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
             throw new KeyNotFoundException($"Truyện mẫu với Id {storyTemplateId} không tồn tại.");
         }
 
-        var pages = (await _unitOfWork.StoryPageTemplateRepository.GetPagesByStoryIdAsync(storyTemplateId))
-            .OrderBy(p => p.PageNumber)
+        var activePages = (await _unitOfWork.StoryPageTemplateRepository.GetPagesByStoryIdAsync(storyTemplateId))
+            .Where(p => p.Status != CommonStatus.Inactive)
             .ToList();
 
+        List<StoryPageTemplate> targetPages;
+        var distinctVisitedIds = (visitedPageIds ?? new List<Guid>())
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+
+        if (distinctVisitedIds.Count > 0)
+        {
+            var activePagesById = activePages.ToDictionary(p => p.Id);
+            targetPages = distinctVisitedIds
+                .Where(id => activePagesById.ContainsKey(id))
+                .Select(id => activePagesById[id])
+                .ToList();
+        }
+        else
+        {
+            targetPages = activePages.OrderBy(p => p.PageNumber).ToList();
+        }
+
         var existingProgresses = (await _unitOfWork.ChildVocabularyProgressRepository.GetByChildAndStoryTemplateAsync(childProfileId, storyTemplateId))
-            .ToDictionary(p => p.VocabularyTemplateId, p => p);
+            .Where(p => p.VocabularyTemplateId.HasValue)
+            .ToDictionary(p => p.VocabularyTemplateId!.Value, p => p);
 
         var result = new List<ChildVocabularyProgressDto>();
 
-        foreach (var page in pages)
+        foreach (var page in targetPages)
         {
             var vocabs = await _unitOfWork.VocabularyTemplateRepository.GetVocabsByPageIdAsync(page.Id);
-            foreach (var vocab in vocabs)
-            {
-                if (existingProgresses.TryGetValue(vocab.Id, out var progress))
-                {
-                    progress.VocabularyTemplate ??= vocab;
-                    result.Add(BuildProgressDto(progress, vocab, page, storyTitle));
-                }
-                else
-                {
-                    var emptyProgress = new ChildVocabularyProgress
-                    {
-                        ChildProfileId = childProfileId,
-                        VocabularyTemplateId = vocab.Id,
-                        TotalListenCount = 0,
-                        IsLearned = false,
-                        VocabularyTemplate = vocab
-                    };
-                    result.Add(BuildProgressDto(emptyProgress, vocab, page, storyTitle));
-                }
-            }
+            AppendPageVocabularies(result, childProfileId, vocabs, existingProgresses, page, storyTitle);
         }
 
         return result;
@@ -237,28 +242,54 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
         var storyTitle = await _unitOfWork.ChildVocabularyProgressRepository.GetStoryTitleByIdAsync(page.StoryTemplateId);
         var vocabs = await _unitOfWork.VocabularyTemplateRepository.GetVocabsByPageIdAsync(storyPageTemplateId);
         var existingProgresses = (await _unitOfWork.ChildVocabularyProgressRepository.GetByChildAndPageAsync(childProfileId, storyPageTemplateId))
-            .ToDictionary(p => p.VocabularyTemplateId, p => p);
+            .Where(p => p.VocabularyTemplateId.HasValue)
+            .ToDictionary(p => p.VocabularyTemplateId!.Value, p => p);
 
         var result = new List<ChildVocabularyProgressDto>();
-        foreach (var vocab in vocabs)
+        AppendPageVocabularies(result, childProfileId, vocabs, existingProgresses, page, storyTitle);
+
+        return result;
+    }
+
+    public async Task<IEnumerable<ChildVocabularyProgressDto>> GetProgressByChildAndVisitedPagesAsync(
+        Guid childProfileId,
+        GenerateReadingVocabRequestDto dto)
+    {
+        await ValidateChildAccessAsync(childProfileId);
+
+        var distinctPageIds = (dto?.VisitedPageIds ?? new List<Guid>())
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+
+        if (distinctPageIds.Count == 0)
         {
-            if (existingProgresses.TryGetValue(vocab.Id, out var progress))
+            throw new ArgumentException("Danh sách trang đã đọc (VisitedPageIds) không được để trống.");
+        }
+
+        var existingProgresses = (await _unitOfWork.ChildVocabularyProgressRepository.GetByChildProfileIdAsync(childProfileId))
+            .Where(p => p.VocabularyTemplateId.HasValue)
+            .ToDictionary(p => p.VocabularyTemplateId!.Value, p => p);
+
+        var storyTitlesByStoryId = new Dictionary<Guid, string?>();
+        var result = new List<ChildVocabularyProgressDto>();
+
+        foreach (var pageId in distinctPageIds)
+        {
+            var page = await _unitOfWork.StoryPageTemplateRepository.GetByIdAsync(pageId);
+            if (page == null || page.Status == CommonStatus.Inactive)
             {
-                progress.VocabularyTemplate ??= vocab;
-                result.Add(BuildProgressDto(progress, vocab, page, storyTitle));
+                continue;
             }
-            else
+
+            if (!storyTitlesByStoryId.TryGetValue(page.StoryTemplateId, out var storyTitle))
             {
-                var emptyProgress = new ChildVocabularyProgress
-                {
-                    ChildProfileId = childProfileId,
-                    VocabularyTemplateId = vocab.Id,
-                    TotalListenCount = 0,
-                    IsLearned = false,
-                    VocabularyTemplate = vocab
-                };
-                result.Add(BuildProgressDto(emptyProgress, vocab, page, storyTitle));
+                storyTitle = await _unitOfWork.ChildVocabularyProgressRepository.GetStoryTitleByIdAsync(page.StoryTemplateId);
+                storyTitlesByStoryId[page.StoryTemplateId] = storyTitle;
             }
+
+            var vocabs = await _unitOfWork.VocabularyTemplateRepository.GetVocabsByPageIdAsync(pageId);
+            AppendPageVocabularies(result, childProfileId, vocabs, existingProgresses, page, storyTitle);
         }
 
         return result;
@@ -349,8 +380,12 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
 
     private async Task<ChildVocabularyProgressDto> MapToProgressDtoAsync(ChildVocabularyProgress progress)
     {
-        var vocab = progress.VocabularyTemplate
-                    ?? await _unitOfWork.VocabularyTemplateRepository.GetByIdAsync(progress.VocabularyId);
+        var vocabId = ResolveVocabularyId(progress);
+        var vocab = progress.VocabularyTemplate;
+        if (vocab == null && !progress.IsCustomVocabulary && vocabId != Guid.Empty)
+        {
+            vocab = await _unitOfWork.VocabularyTemplateRepository.GetByIdAsync(vocabId);
+        }
 
         StoryPageTemplate? page = null;
         string? storyTitle = null;
@@ -367,6 +402,41 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
         return BuildProgressDto(progress, vocab, page, storyTitle);
     }
 
+    private void AppendPageVocabularies(
+        List<ChildVocabularyProgressDto> result,
+        Guid childProfileId,
+        IEnumerable<VocabularyTemplate> vocabs,
+        Dictionary<Guid, ChildVocabularyProgress> existingProgresses,
+        StoryPageTemplate page,
+        string? storyTitle)
+    {
+        foreach (var vocab in vocabs)
+        {
+            if (existingProgresses.TryGetValue(vocab.Id, out var progress))
+            {
+                progress.VocabularyTemplate ??= vocab;
+                result.Add(BuildProgressDto(progress, vocab, page, storyTitle));
+            }
+            else
+            {
+                var emptyProgress = new ChildVocabularyProgress
+                {
+                    ChildProfileId = childProfileId,
+                    VocabularyTemplateId = vocab.Id,
+                    TotalListenCount = 0,
+                    IsLearned = false,
+                    VocabularyTemplate = vocab
+                };
+                result.Add(BuildProgressDto(emptyProgress, vocab, page, storyTitle));
+            }
+        }
+    }
+
+    private static Guid ResolveVocabularyId(ChildVocabularyProgress progress)
+    {
+        return progress.VocabularyTemplateId ?? progress.VocabularyCustomId ?? Guid.Empty;
+    }
+
     private ChildVocabularyProgressDto BuildProgressDto(
         ChildVocabularyProgress progress,
         VocabularyTemplate? vocab,
@@ -374,6 +444,7 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
         string? storyTitle)
     {
         var dto = _mapper.Map<ChildVocabularyProgressDto>(progress);
+        dto.VocabularyTemplateId = ResolveVocabularyId(progress);
 
         if (vocab != null)
         {
@@ -384,6 +455,16 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
             dto.IPA = vocab.IPA;
             dto.AudioUrlVi = vocab.AudioUrlVi;
             dto.AudioUrlEn = vocab.AudioUrlEn;
+        }
+        else if (progress.VocabularyCustom != null)
+        {
+            dto.StoryPageTemplateId = progress.VocabularyCustom.StoryPageCustomId;
+            dto.WordVi = progress.VocabularyCustom.WordVi;
+            dto.WordEn = progress.VocabularyCustom.WordEn;
+            dto.Meaning = progress.VocabularyCustom.Meaning;
+            dto.IPA = progress.VocabularyCustom.IPA;
+            dto.AudioUrlVi = progress.VocabularyCustom.AudioUrlVi;
+            dto.AudioUrlEn = progress.VocabularyCustom.AudioUrlEn;
         }
 
         if (page != null)

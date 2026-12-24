@@ -1,3 +1,4 @@
+using sketch_tale.Domain.Enums;
 using System;
 using System.Collections.Generic;
 
@@ -293,4 +294,181 @@ public class ReportTargetBreakdownDto
 {
     public string TargetType { get; set; } = string.Empty;
     public int Count { get; set; }
+}
+
+// =========================================================================
+// Query projection models returned by IAdminDashboardRepository
+// (kept in AdminDashboardDtos.cs to preserve AsNoTracking projections)
+// =========================================================================
+
+public record DashboardPaymentRecord(
+    decimal Amount,
+    DateTime EffectiveDate,
+    Guid ParentProfileId,
+    Guid SubscriptionPlanId = default);
+
+public record DashboardParentRecord(
+    Guid Id,
+    DateTime CreatedAt,
+    Guid SubscriptionPlanId);
+
+public record DashboardChildRecord(
+    Guid Id,
+    DateTime CreatedAt);
+
+public record DashboardSubscriptionRecord(
+    Guid Id,
+    Guid ParentProfileId,
+    Guid SubscriptionPlanId,
+    DateTime StartDate,
+    SubscriptionStatus Status);
+
+public record DashboardPlanRecord(
+    Guid Id,
+    string Code,
+    string Name,
+    decimal Price);
+
+public record DashboardUserRecord(
+    Guid Id,
+    DateTime CreatedAt,
+    DateTime? LastLoginAt);
+
+public record DashboardRoleRecord(
+    Guid Id,
+    string Name);
+
+public record DashboardUserRoleRecord(
+    Guid UserId,
+    Guid RoleId);
+
+public record DashboardDailyUsageRecord(
+    Guid ChildProfileId,
+    DateOnly LogDate);
+
+public record DashboardReadingLogRecord(
+    Guid Id,
+    Guid ChildProfileId,
+    Guid GeneratedStoryId,
+    bool IsCompleted,
+    int ReadDurationSeconds,
+    DateTime CreatedAt);
+
+public record DashboardThemeRecord(
+    Guid Id,
+    string NameVi,
+    string NameEn);
+
+public record DashboardStoryTemplateRecord(
+    Guid Id,
+    Guid EducationThemeId,
+    string Title,
+    string CoverImageUrl,
+    CommonStatus Status);
+
+public record DashboardGeneratedStoryRecord(
+    Guid Id,
+    Guid ChildProfileId,
+    Guid StoryId,
+    GeneratedStoryStatus Status);
+
+public record DashboardQuizAnswerRecord(
+    Guid Id,
+    Guid ReadingLogId,
+    bool IsCorrect,
+    DateTime CreatedAt);
+
+public record DashboardAiGenerationRecord(
+    Guid Id,
+    AIGenStatus AIGenStatus,
+    DateTime CreatedAt);
+
+public record DashboardAiUsageRecord(
+    AIActionType ActionType,
+    int TokenUsed,
+    float CostAmount,
+    DateTime CreatedAt);
+
+public record DashboardCreditLogRecord(
+    ActionType ActionType,
+    string? FeatureKey,
+    int Amount,
+    DateTime CreatedAt);
+
+public record DashboardCreditCostRecord(
+    string FeatureKey,
+    string FeatureNameVi);
+
+public record DashboardContentReportRecord(
+    ContentReportStatus Status,
+    ReportTargetType TargetType);
+
+// =========================================================================
+// Bundled data containers per dashboard endpoint
+// =========================================================================
+
+public class DashboardOverviewData
+{
+    public List<DashboardPaymentRecord> SuccessPayments { get; set; } = new();
+    public List<DashboardParentRecord> Parents { get; set; } = new();
+    public List<DashboardChildRecord> Children { get; set; } = new();
+    public List<DashboardSubscriptionRecord> PaidSubscriptions { get; set; } = new();
+    public List<DateTime> StoryTemplateCreatedDates { get; set; } = new();
+    public List<DateTime> GeneratedStoryCreatedDates { get; set; } = new();
+    public List<DateTime> ReadingLogCreatedDates { get; set; } = new();
+    public List<DashboardCreditLogRecord> SpentCredits { get; set; } = new();
+}
+
+public class DashboardRevenueData
+{
+    public List<DashboardPlanRecord> Plans { get; set; } = new();
+    public List<DashboardPaymentRecord> SuccessPayments { get; set; } = new();
+}
+
+public class DashboardSubscriptionsData
+{
+    public List<DashboardPlanRecord> Plans { get; set; } = new();
+    public List<DashboardParentRecord> Parents { get; set; } = new();
+    public List<DashboardSubscriptionRecord> ActiveOrExpiredSubscriptions { get; set; } = new();
+}
+
+public class DashboardUsersData
+{
+    public List<DashboardUserRecord> Users { get; set; } = new();
+    public List<DashboardRoleRecord> Roles { get; set; } = new();
+    public List<DashboardUserRoleRecord> UserRoles { get; set; } = new();
+    public List<DashboardParentRecord> Parents { get; set; } = new();
+    public List<DashboardChildRecord> Children { get; set; } = new();
+    public List<DashboardDailyUsageRecord> DailyUsageLogs { get; set; } = new();
+    public List<DashboardReadingLogRecord> ReadingLogs { get; set; } = new();
+}
+
+public class DashboardStoriesData
+{
+    public List<DashboardThemeRecord> Themes { get; set; } = new();
+    public List<DashboardStoryTemplateRecord> StoryTemplates { get; set; } = new();
+    public List<DashboardGeneratedStoryRecord> GeneratedStories { get; set; } = new();
+    public List<DashboardReadingLogRecord> ReadingLogs { get; set; } = new();
+}
+
+public class DashboardReadingData
+{
+    public List<DashboardReadingLogRecord> ReadingLogs { get; set; } = new();
+    public List<DashboardQuizAnswerRecord> QuizAnswers { get; set; } = new();
+}
+
+public class DashboardAiCreditsData
+{
+    public List<DashboardAiGenerationRecord> AiGenerations { get; set; } = new();
+    public List<DashboardAiUsageRecord> AiUsageLogs { get; set; } = new();
+    public List<DashboardCreditLogRecord> CreditLogs { get; set; } = new();
+    public List<DashboardCreditCostRecord> CreditCosts { get; set; } = new();
+}
+
+public class DashboardModerationData
+{
+    public List<DashboardContentReportRecord> ContentReports { get; set; } = new();
+    public List<CommonStatus> RestrictedKeywordStatuses { get; set; } = new();
+    public List<CommonStatus> ProhibitedThemeStatuses { get; set; } = new();
+    public int PendingCharactersApprovalCount { get; set; }
 }
