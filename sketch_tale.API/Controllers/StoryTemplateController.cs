@@ -55,8 +55,15 @@ public class StoryTemplateController : ControllerBase
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<StoryTemplateDto>> Create([FromForm] CreateStoryTemplateDto dto, IFormFile? file)
     {
-        var item = await _storyTemplateService.CreateAsync(dto, file);
-        return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
+        try
+        {
+            var item = await _storyTemplateService.CreateAsync(dto, file);
+            return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPut("{id}")]
@@ -64,11 +71,18 @@ public class StoryTemplateController : ControllerBase
     [Consumes("multipart/form-data")]
     public async Task<IActionResult> Update(Guid id, [FromForm] UpdateStoryTemplateDto dto, IFormFile? file)
     {
-        var success = await _storyTemplateService.UpdateAsync(id, dto, file);
-        if (!success)
-            return NotFound(new { message = $"Story template với Id {id} không tồn tại." });
+        try
+        {
+            var success = await _storyTemplateService.UpdateAsync(id, dto, file);
+            if (!success)
+                return NotFound(new { message = $"Story template với Id {id} không tồn tại." });
 
-        return Ok(new { message = "Cập nhật story template thành công." });
+            return Ok(new { message = "Cập nhật story template thành công." });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpDelete("{id}")]

@@ -1,5 +1,6 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using sketch_tale.Application.DTOs;
 using sketch_tale.Application.Helpers;
 using sketch_tale.Application.Interfaces;
@@ -18,17 +19,23 @@ public class StoryPageChoiceTemplateService : IStoryPageChoiceTemplateService
     private readonly IMapper _mapper;
     private readonly ICloudinaryService _cloudinaryService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly ITtsService? _ttsService;
+    private readonly ILogger<StoryPageChoiceTemplateService>? _logger;
 
     public StoryPageChoiceTemplateService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
         ICloudinaryService cloudinaryService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        ITtsService? ttsService = null,
+        ILogger<StoryPageChoiceTemplateService>? logger = null)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _cloudinaryService = cloudinaryService;
         _currentUserService = currentUserService;
+        _ttsService = ttsService;
+        _logger = logger;
     }
 
     public async Task<IEnumerable<StoryPageChoiceTemplateDto>> GetChoicesByPageAsync(Guid pageId)
@@ -65,6 +72,10 @@ public class StoryPageChoiceTemplateService : IStoryPageChoiceTemplateService
 
         if (string.IsNullOrWhiteSpace(dto.ChoiceText))
             throw new ArgumentException("Nội dung lựa chọn (ChoiceText) không được để trống.");
+
+        await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(
+            _unitOfWork,
+            ("Nội dung lựa chọn (ChoiceText)", dto.ChoiceText));
 
         if (dto.TargetPageId == Guid.Empty)
             throw new ArgumentException("TargetPageId không hợp lệ.");
@@ -126,6 +137,16 @@ public class StoryPageChoiceTemplateService : IStoryPageChoiceTemplateService
         {
             entity.ChoiceAudioUrl = dto.ChoiceAudioUrl.Trim();
         }
+        else
+        {
+            entity.ChoiceAudioUrl = await TtsAudioHelper.TryGenerateAndUploadAsync(
+                _ttsService,
+                _cloudinaryService,
+                entity.ChoiceText,
+                "choice_audio",
+                "SketchTale/choice-audios",
+                _logger);
+        }
 
         if (iconFile != null)
         {
@@ -180,10 +201,17 @@ public class StoryPageChoiceTemplateService : IStoryPageChoiceTemplateService
             choice.TargetPage = newTarget;
         }
 
+        var oldChoiceText = choice.ChoiceText;
+        var oldChoiceAudioUrl = choice.ChoiceAudioUrl;
+
         if (dto.ChoiceText != null)
         {
             if (string.IsNullOrWhiteSpace(dto.ChoiceText))
                 throw new ArgumentException("Nội dung lựa chọn (ChoiceText) không được để trống.");
+
+            await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(
+                _unitOfWork,
+                ("Nội dung lựa chọn (ChoiceText)", dto.ChoiceText));
 
             choice.ChoiceText = dto.ChoiceText.Trim();
         }
@@ -205,13 +233,29 @@ public class StoryPageChoiceTemplateService : IStoryPageChoiceTemplateService
         if (dto.RequiredCanSwim.HasValue)
             choice.RequiredCanSwim = dto.RequiredCanSwim.Value;
 
+        var choiceTextChanged = !string.Equals(oldChoiceText?.Trim(), choice.ChoiceText, StringComparison.Ordinal);
+
         if (audioFile != null)
         {
             choice.ChoiceAudioUrl = await _cloudinaryService.UploadAudioAsync(audioFile, "SketchTale/choice-audios");
         }
-        else if (dto.ChoiceAudioUrl != null)
+        else if (!string.IsNullOrWhiteSpace(dto.ChoiceAudioUrl))
         {
-            choice.ChoiceAudioUrl = string.IsNullOrWhiteSpace(dto.ChoiceAudioUrl) ? null : dto.ChoiceAudioUrl.Trim();
+            choice.ChoiceAudioUrl = dto.ChoiceAudioUrl.Trim();
+        }
+        else if (choiceTextChanged || string.IsNullOrWhiteSpace(oldChoiceAudioUrl))
+        {
+            choice.ChoiceAudioUrl = await TtsAudioHelper.TryGenerateAndUploadAsync(
+                _ttsService,
+                _cloudinaryService,
+                choice.ChoiceText,
+                "choice_audio",
+                "SketchTale/choice-audios",
+                _logger);
+        }
+        else
+        {
+            choice.ChoiceAudioUrl = oldChoiceAudioUrl;
         }
 
         if (iconFile != null)

@@ -112,6 +112,11 @@ public class StoryTemplateService : IStoryTemplateService
 
     public async Task<StoryTemplateDto> CreateAsync(CreateStoryTemplateDto dto, IFormFile? file)
     {
+        await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(
+            _unitOfWork,
+            ("Tiêu đề truyện", dto.Title),
+            ("Mô tả truyện", dto.Description));
+
         var entity = _mapper.Map<StoryTemplate>(dto);
         entity.Status = Domain.Enums.CommonStatus.Draft;
         if (file != null)
@@ -135,6 +140,11 @@ public class StoryTemplateService : IStoryTemplateService
     {
         var item = await _unitOfWork.StoryTemplateRepository.GetByIdAsync(id);
         if (item == null || item.Status == Domain.Enums.CommonStatus.Inactive) return false;
+
+        await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(
+            _unitOfWork,
+            ("Tiêu đề truyện", dto.Title),
+            ("Mô tả truyện", dto.Description));
 
         var oldCoverImageUrl = item.CoverImageUrl;
         _mapper.Map(dto, item);

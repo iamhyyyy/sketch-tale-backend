@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using sketch_tale.Application.DTOs;
 using sketch_tale.Application.Interfaces.Services;
@@ -65,6 +66,34 @@ public class VocabularyTemplateController : ControllerBase
         }
     }
 
+    [HttpPost("story-pages/{pageId}/vocabularies/with-audio")]
+    [Authorize(Roles = "ContentManager,content manager")]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<VocabularyTemplateDto>> CreateVocabWithAudio(
+        Guid pageId,
+        [FromForm] CreateVocabularyTemplateDto dto,
+        IFormFile? audioFile)
+    {
+        try
+        {
+            var audio = audioFile ?? (Request.HasFormContentType ? Request.Form.Files["audio"] : null);
+            var vocab = await _vocabularyTemplateService.CreateVocabAsync(pageId, dto, audio);
+            return CreatedAtAction(nameof(GetVocabById), new { id = vocab.Id }, vocab);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpPut("story-vocabulary/{id}")]
     [Authorize(Roles = "ContentManager,content manager")]
     public async Task<IActionResult> UpdateVocab(
@@ -74,6 +103,37 @@ public class VocabularyTemplateController : ControllerBase
         try
         {
             var success = await _vocabularyTemplateService.UpdateVocabAsync(id, dto);
+            if (!success)
+                return NotFound(new { message = $"Từ vựng với Id {id} không tồn tại." });
+
+            return Ok(new { message = "Cập nhật từ vựng thành công." });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPut("story-vocabulary/{id}/with-audio")]
+    [Authorize(Roles = "ContentManager,content manager")]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> UpdateVocabWithAudio(
+        Guid id,
+        [FromForm] UpdateVocabularyTemplateDto dto,
+        IFormFile? audioFile)
+    {
+        try
+        {
+            var audio = audioFile ?? (Request.HasFormContentType ? Request.Form.Files["audio"] : null);
+            var success = await _vocabularyTemplateService.UpdateVocabAsync(id, dto, audio);
             if (!success)
                 return NotFound(new { message = $"Từ vựng với Id {id} không tồn tại." });
 

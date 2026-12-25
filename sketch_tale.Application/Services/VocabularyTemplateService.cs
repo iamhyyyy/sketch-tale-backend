@@ -1,5 +1,9 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using sketch_tale.Application.DTOs;
+using sketch_tale.Application.Helpers;
+using sketch_tale.Application.Interfaces;
 using sketch_tale.Application.Interfaces.Repositories;
 using sketch_tale.Application.Interfaces.Services;
 using sketch_tale.Domain.Entities;
@@ -10,11 +14,22 @@ public class VocabularyTemplateService : IVocabularyTemplateService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly ICloudinaryService? _cloudinaryService;
+    private readonly ITtsService? _ttsService;
+    private readonly ILogger<VocabularyTemplateService>? _logger;
 
-    public VocabularyTemplateService(IUnitOfWork unitOfWork, IMapper mapper)
+    public VocabularyTemplateService(
+        IUnitOfWork unitOfWork,
+        IMapper mapper,
+        ICloudinaryService? cloudinaryService = null,
+        ITtsService? ttsService = null,
+        ILogger<VocabularyTemplateService>? logger = null)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
+        _cloudinaryService = cloudinaryService;
+        _ttsService = ttsService;
+        _logger = logger;
     }
 
     public async Task<IEnumerable<VocabularyTemplateDto>> GetVocabsByPageAsync(Guid pageId)
@@ -37,7 +52,7 @@ public class VocabularyTemplateService : IVocabularyTemplateService
         return _mapper.Map<VocabularyTemplateDto>(vocab);
     }
 
-    public async Task<VocabularyTemplateDto> CreateVocabAsync(Guid pageId, CreateVocabularyTemplateDto dto)
+    public async Task<VocabularyTemplateDto> CreateVocabAsync(Guid pageId, CreateVocabularyTemplateDto dto, IFormFile? audioFile = null)
     {
         var page = await _unitOfWork.StoryPageTemplateRepository.GetByIdAsync(pageId);
         if (page == null || page.Status == sketch_tale.Domain.Enums.CommonStatus.Inactive)
@@ -54,6 +69,12 @@ public class VocabularyTemplateService : IVocabularyTemplateService
         {
             throw new ArgumentException("Nghĩa của từ vựng không được để trống.");
         }
+
+        // Kiểm tra từ khóa hạn chế trước khi sinh TTS
+        await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(
+            _unitOfWork,
+            ("Từ vựng (WordVi)", dto.WordVi),
+            ("Nghĩa từ vựng (Meaning)", dto.Meaning));
 
         var trimmedWord = dto.WordVi.Trim();
 
@@ -82,16 +103,46 @@ public class VocabularyTemplateService : IVocabularyTemplateService
         entity.Meaning = dto.Meaning.Trim();
         entity.CreatedAt = DateTime.UtcNow.AddHours(7);
 
+        // Ưu tiên file audio -> URL gửi lên -> tự động TTS (cột AudioUrlVi NOT NULL nên fallback về string.Empty, DTO map ra null)
+        if (audioFile != null && _cloudinaryService != null)
+        {
+            entity.AudioUrlVi = await _cloudinaryService.UploadAudioAsync(audioFile, "SketchTale/vocab-audios");
+        }
+        else if (!string.IsNullOrWhiteSpace(dto.AudioUrl))
+        {
+            entity.AudioUrlVi = dto.AudioUrl.Trim();
+        }
+        else
+        {
+            var ttsUrl = await TtsAudioHelper.TryGenerateAndUploadAsync(
+                _ttsService,
+                _cloudinaryService,
+                entity.WordVi,
+                "vocab_vi",
+                "SketchTale/vocab-audios",
+                _logger);
+            entity.AudioUrlVi = ttsUrl ?? string.Empty;
+        }
+
         await _unitOfWork.VocabularyTemplateRepository.AddAsync(entity);
         await _unitOfWork.CompleteAsync();
 
         return _mapper.Map<VocabularyTemplateDto>(entity);
     }
 
-    public async Task<bool> UpdateVocabAsync(Guid vocabId, UpdateVocabularyTemplateDto dto)
+    public async Task<bool> UpdateVocabAsync(Guid vocabId, UpdateVocabularyTemplateDto dto, IFormFile? audioFile = null)
     {
         var vocab = await _unitOfWork.VocabularyTemplateRepository.GetByIdAsync(vocabId);
         if (vocab == null) return false;
+
+        // Kiểm tra từ khóa hạn chế trước khi sinh TTS
+        await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(
+            _unitOfWork,
+            ("Từ vựng (WordVi)", dto.WordVi),
+            ("Nghĩa từ vựng (Meaning)", dto.Meaning));
+
+        var oldWordVi = vocab.WordVi;
+        var oldAudioUrlVi = vocab.AudioUrlVi;
 
         if (!string.IsNullOrWhiteSpace(dto.WordVi))
         {
@@ -131,9 +182,26 @@ public class VocabularyTemplateService : IVocabularyTemplateService
             vocab.Meaning = dto.Meaning.Trim();
         }
 
-        if (dto.AudioUrl != null)
+        var wordChanged = !string.Equals(oldWordVi?.Trim(), vocab.WordVi, StringComparison.Ordinal);
+
+        if (audioFile != null && _cloudinaryService != null)
         {
-            vocab.AudioUrlVi = dto.AudioUrl;
+            vocab.AudioUrlVi = await _cloudinaryService.UploadAudioAsync(audioFile, "SketchTale/vocab-audios");
+        }
+        else if (!string.IsNullOrWhiteSpace(dto.AudioUrl))
+        {
+            vocab.AudioUrlVi = dto.AudioUrl.Trim();
+        }
+        else if (wordChanged || string.IsNullOrWhiteSpace(oldAudioUrlVi))
+        {
+            var ttsUrl = await TtsAudioHelper.TryGenerateAndUploadAsync(
+                _ttsService,
+                _cloudinaryService,
+                vocab.WordVi,
+                "vocab_vi",
+                "SketchTale/vocab-audios",
+                _logger);
+            vocab.AudioUrlVi = ttsUrl ?? string.Empty;
         }
 
         vocab.UpdatedAt = DateTime.UtcNow.AddHours(7);

@@ -22,6 +22,8 @@ namespace sketch_tale.UnitTests.WF01_StoryTemplate
         private readonly Mock<IStoryTemplateRepository> _mockStoryRepo;
         private readonly Mock<IStoryPageTemplateRepository> _mockPageRepo;
         private readonly Mock<IStoryPageChoiceTemplateRepository> _mockChoiceRepo;
+        private readonly Mock<IRestrictedKeywordRepository> _mockKeywordRepo;
+        private readonly Mock<ITtsService> _mockTtsService;
 
         private readonly StoryPageChoiceTemplateService _choiceService;
 
@@ -35,16 +37,20 @@ namespace sketch_tale.UnitTests.WF01_StoryTemplate
             _mockStoryRepo = new Mock<IStoryTemplateRepository>();
             _mockPageRepo = new Mock<IStoryPageTemplateRepository>();
             _mockChoiceRepo = new Mock<IStoryPageChoiceTemplateRepository>();
+            _mockKeywordRepo = new Mock<IRestrictedKeywordRepository>();
+            _mockTtsService = new Mock<ITtsService>();
 
             _mockUnitOfWork.Setup(u => u.StoryTemplateRepository).Returns(_mockStoryRepo.Object);
             _mockUnitOfWork.Setup(u => u.StoryPageTemplateRepository).Returns(_mockPageRepo.Object);
             _mockUnitOfWork.Setup(u => u.StoryPageChoiceTemplateRepository).Returns(_mockChoiceRepo.Object);
+            _mockUnitOfWork.Setup(u => u.RestrictedKeywordRepository).Returns(_mockKeywordRepo.Object);
 
             _choiceService = new StoryPageChoiceTemplateService(
                 _mockUnitOfWork.Object,
                 _mockMapper.Object,
                 _mockCloudinary.Object,
-                _mockCurrentUser.Object
+                _mockCurrentUser.Object,
+                _mockTtsService.Object
             );
         }
 
@@ -255,6 +261,63 @@ namespace sketch_tale.UnitTests.WF01_StoryTemplate
             Assert.Contains(errors, e => e.Contains("không yêu cầu bay/bơi"));
             Assert.Contains(errors, e => e.Contains("chưa có lựa chọn đi tiếp"));
             Assert.Contains(errors, e => e.Contains("không thể đi tới từ trang bắt đầu"));
+        }
+
+        [Fact]
+        public async Task CreateChoiceAsync_RestrictedKeywordInChoiceText_ThrowsBeforeTts()
+        {
+            var sourceId = Guid.NewGuid();
+            var targetId = Guid.NewGuid();
+            _mockKeywordRepo.Setup(r => r.GetAllAsync())
+                .ReturnsAsync(new List<RestrictedKeyword>
+                {
+                    new() { Keyword = "đánh nhau", Status = CommonStatus.Active }
+                });
+
+            var dto = new CreateStoryPageChoiceTemplateDto
+            {
+                TargetPageId = targetId,
+                ChoiceText = "Đi đánh nhau"
+            };
+
+            await Assert.ThrowsAsync<ArgumentException>(() => _choiceService.CreateChoiceAsync(sourceId, dto));
+            _mockTtsService.Verify(t => t.GenerateAudioAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CreateChoiceAsync_NoAudioAndTtsSucceeds_SetsChoiceAudioUrl()
+        {
+            var storyId = Guid.NewGuid();
+            var sourceId = Guid.NewGuid();
+            var targetId = Guid.NewGuid();
+
+            _mockPageRepo.Setup(r => r.GetByIdAsync(sourceId))
+                .ReturnsAsync(new StoryPageTemplate { Id = sourceId, StoryTemplateId = storyId, Status = CommonStatus.Draft });
+            _mockPageRepo.Setup(r => r.GetByIdAsync(targetId))
+                .ReturnsAsync(new StoryPageTemplate { Id = targetId, StoryTemplateId = storyId, PageNumber = 2, Status = CommonStatus.Draft });
+            _mockChoiceRepo.Setup(r => r.GetBySourcePageIdAsync(sourceId))
+                .ReturnsAsync(new List<StoryPageChoiceTemplate>());
+            _mockTtsService.Setup(t => t.GenerateAudioAsync("Đi vào khu rừng", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new byte[] { 10, 20, 30 });
+            _mockCloudinary.Setup(c => c.UploadAudioAsync(It.IsAny<byte[]>(), It.IsAny<string>(), "SketchTale/choice-audios"))
+                .ReturnsAsync("https://res.cloudinary.com/demo/choice_tts.mp3");
+
+            var dto = new CreateStoryPageChoiceTemplateDto
+            {
+                TargetPageId = targetId,
+                ChoiceText = "Đi vào khu rừng"
+            };
+            var entity = new StoryPageChoiceTemplate { TargetPageId = targetId, ChoiceText = dto.ChoiceText };
+            _mockMapper.Setup(m => m.Map<StoryPageChoiceTemplate>(dto)).Returns(entity);
+            _mockMapper.Setup(m => m.Map<StoryPageChoiceTemplateDto>(entity)).Returns(new StoryPageChoiceTemplateDto
+            {
+                ChoiceAudioUrl = "https://res.cloudinary.com/demo/choice_tts.mp3"
+            });
+
+            var result = await _choiceService.CreateChoiceAsync(sourceId, dto);
+
+            Assert.Equal("https://res.cloudinary.com/demo/choice_tts.mp3", entity.ChoiceAudioUrl);
+            Assert.Equal("https://res.cloudinary.com/demo/choice_tts.mp3", result.ChoiceAudioUrl);
         }
     }
 }

@@ -1,6 +1,7 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Http;
 using sketch_tale.Application.DTOs;
+using sketch_tale.Application.Helpers;
 using sketch_tale.Application.Interfaces;
 using sketch_tale.Application.Interfaces.Repositories;
 using sketch_tale.Application.Interfaces.Services;
@@ -52,6 +53,11 @@ public class StoryRoleTemplateService : IStoryRoleTemplateService
         if (string.IsNullOrWhiteSpace(dto.RoleName))
             throw new ArgumentException("Tên vai nhân vật (RoleName) không được để trống.");
 
+        await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(
+            _unitOfWork,
+            ("Tên vai nhân vật", dto.RoleName),
+            ("Mô tả vai nhân vật", dto.Description));
+
         var story = await _unitOfWork.StoryTemplateRepository.GetByIdAsync(storyId);
         if (story == null || story.Status == Domain.Enums.CommonStatus.Inactive)
         {
@@ -83,6 +89,11 @@ public class StoryRoleTemplateService : IStoryRoleTemplateService
     {
         if (string.IsNullOrWhiteSpace(dto.RoleName))
             throw new ArgumentException("Tên vai nhân vật (RoleName) không được để trống.");
+
+        await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(
+            _unitOfWork,
+            ("Tên vai nhân vật", dto.RoleName),
+            ("Mô tả vai nhân vật", dto.Description));
 
         var role = await _unitOfWork.StoryRoleTemplateRepository.GetByIdAsync(roleId);
         if (role == null || role.Status == Domain.Enums.CommonStatus.Inactive) return false;

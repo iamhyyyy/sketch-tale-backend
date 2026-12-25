@@ -71,11 +71,24 @@ namespace sketch_tale.Infrastructure.Services
                 throw new ArgumentException("File âm thanh không hợp lệ hoặc rỗng.");
 
             await using var stream = file.OpenReadStream();
+            return await UploadAudioStreamAsync(stream, file.FileName, folder);
+        }
 
+        public async Task<string> UploadAudioAsync(byte[] audioBytes, string fileName, string folder)
+        {
+            if (audioBytes == null || audioBytes.Length == 0)
+                throw new ArgumentException("Dữ liệu âm thanh không hợp lệ hoặc rỗng.");
+
+            await using var stream = new MemoryStream(audioBytes);
+            return await UploadAudioStreamAsync(stream, fileName, folder);
+        }
+
+        private async Task<string> UploadAudioStreamAsync(Stream stream, string fileName, string folder)
+        {
             // Cloudinary xử lý các file Audio (MP3, WAV, AAC, M4A, OGG...) dưới resource Video/Raw
             var uploadParams = new VideoUploadParams
             {
-                File         = new FileDescription(file.FileName, stream),
+                File         = new FileDescription(fileName, stream),
                 Folder       = folder,
             };
 

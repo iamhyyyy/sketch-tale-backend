@@ -1,6 +1,8 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using sketch_tale.Application.DTOs;
+using sketch_tale.Application.Helpers;
 using sketch_tale.Application.Interfaces;
 using sketch_tale.Application.Interfaces.Repositories;
 using sketch_tale.Application.Interfaces.Services;
@@ -16,17 +18,23 @@ public class StoryQuizTemplateService : IStoryQuizTemplateService
     private readonly IMapper _mapper;
     private readonly ICloudinaryService _cloudinaryService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly ITtsService? _ttsService;
+    private readonly ILogger<StoryQuizTemplateService>? _logger;
 
     public StoryQuizTemplateService(
         IUnitOfWork unitOfWork, 
         IMapper mapper, 
         ICloudinaryService cloudinaryService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        ITtsService? ttsService = null,
+        ILogger<StoryQuizTemplateService>? logger = null)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _cloudinaryService = cloudinaryService;
         _currentUserService = currentUserService;
+        _ttsService = ttsService;
+        _logger = logger;
     }
     //lấy status active
     public async Task<IEnumerable<StoryQuizTemplateDto>> GetQuizzesByStoryAsync(Guid storyId)
@@ -91,6 +99,16 @@ public class StoryQuizTemplateService : IStoryQuizTemplateService
             throw new ArgumentException($"Đáp án đúng (CorrectOptionIndex = {dto.CorrectOptionIndex}) không hợp lệ so với số lượng lựa chọn ({dto.Options.Count}).");
         }
 
+        var fieldsToCheck = new List<(string FieldLabel, string? Value)>
+        {
+            ("Nội dung câu hỏi (QuestionText)", dto.QuestionText)
+        };
+        for (int i = 0; i < dto.Options.Count; i++)
+        {
+            fieldsToCheck.Add(($"Đáp án {i + 1}", dto.Options[i]));
+        }
+        await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(_unitOfWork, fieldsToCheck.ToArray());
+
         var entity = _mapper.Map<StoryQuizTemplate>(dto);
         entity.Id = Guid.NewGuid();
         entity.StoryPageTemplateId = pageId;
@@ -111,6 +129,16 @@ public class StoryQuizTemplateService : IStoryQuizTemplateService
         {
             entity.QuestionAudioUrl = await _cloudinaryService.UploadAudioAsync(audioFile, "SketchTale/quizz-audios");
         }
+        else
+        {
+            entity.QuestionAudioUrl = await TtsAudioHelper.TryGenerateAndUploadAsync(
+                _ttsService,
+                _cloudinaryService,
+                entity.QuestionText,
+                "quiz_question",
+                "SketchTale/quizz-audios",
+                _logger);
+        }
         await _unitOfWork.StoryQuizTemplateRepository.AddAsync(entity);
         await _unitOfWork.CompleteAsync();
 
@@ -123,6 +151,22 @@ public class StoryQuizTemplateService : IStoryQuizTemplateService
     {
         var quiz = await _unitOfWork.StoryQuizTemplateRepository.GetByIdAsync(quizId);
         if (quiz == null || quiz.Status == CommonStatus.Inactive) return false;
+
+        var fieldsToCheck = new List<(string FieldLabel, string? Value)>
+        {
+            ("Nội dung câu hỏi (QuestionText)", dto.QuestionText)
+        };
+        if (dto.Options != null)
+        {
+            for (int i = 0; i < dto.Options.Count; i++)
+            {
+                fieldsToCheck.Add(($"Đáp án {i + 1}", dto.Options[i]));
+            }
+        }
+        await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(_unitOfWork, fieldsToCheck.ToArray());
+
+        var oldQuestionText = quiz.QuestionText;
+        var oldQuestionAudioUrl = quiz.QuestionAudioUrl;
 
         if (dto.Options != null && dto.Options.Any())
         {
@@ -142,12 +186,24 @@ public class StoryQuizTemplateService : IStoryQuizTemplateService
 
         if (!string.IsNullOrWhiteSpace(dto.QuestionText))
         {
-            quiz.QuestionText = dto.QuestionText;
+            quiz.QuestionText = dto.QuestionText.Trim();
         }
+
+        var questionTextChanged = !string.Equals(oldQuestionText?.Trim(), quiz.QuestionText, StringComparison.Ordinal);
 
         if (audioFile != null)
         {
             quiz.QuestionAudioUrl = await _cloudinaryService.UploadAudioAsync(audioFile, "SketchTale/quizz-audios");
+        }
+        else if (questionTextChanged || string.IsNullOrWhiteSpace(oldQuestionAudioUrl))
+        {
+            quiz.QuestionAudioUrl = await TtsAudioHelper.TryGenerateAndUploadAsync(
+                _ttsService,
+                _cloudinaryService,
+                quiz.QuestionText,
+                "quiz_question",
+                "SketchTale/quizz-audios",
+                _logger);
         }
 
         if (file != null)
