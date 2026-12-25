@@ -78,7 +78,16 @@ public class Program
             client.Timeout = TimeSpan.FromMinutes(2);
         });
 
-        builder.Services.AddHttpClient<ITtsService, AzureTtsService>();
+        //Text to speech
+        builder.Services.AddHttpClient<IAzureTtsService, AzureTtsService>(client =>
+        {
+            client.Timeout = TimeSpan.FromMinutes(1);
+        });
+
+        builder.Services.AddHttpClient<IVbeeTtsService, VbeeTtsService>(client =>
+        {
+            client.Timeout = TimeSpan.FromMinutes(2);
+        });
 
         // Đăng ký các Service và Repository
         builder.Services.AddScoped<IDrawingCharacterService, DrawingCharacterService>();
