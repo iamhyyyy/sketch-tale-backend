@@ -200,10 +200,10 @@ public class SeedData
             },
             new CreditCost
             {
-                FeatureKey = "CustomStory",
-                Cost = 100,
-                FeatureNameVi = "Sử dụng mẫu truyện tranh",
-                FeatureNameEn = "Custom Story",
+                FeatureKey = "GenAudioVbee",
+                Cost = 10,
+                FeatureNameVi = "Tạo âm thanh",
+                FeatureNameEn = "Gen Audio Vbee",
                 CreateBy = SystemUserId
             }
         );

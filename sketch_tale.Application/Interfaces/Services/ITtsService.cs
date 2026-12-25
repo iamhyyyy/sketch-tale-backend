@@ -7,9 +7,12 @@ using System.Threading.Tasks;
 
 namespace sketch_tale.Application.Interfaces.Services;
 
-public interface ITtsService
+public interface IAzureTtsService
 {
     Task<byte[]> GenerateAudioAsync(string text, CancellationToken cancellationToken = default);
 }
 
-
+public interface IVbeeTtsService
+{
+    Task<byte[]> GenerateAudioAsync(string text, CancellationToken cancellationToken = default);
+}

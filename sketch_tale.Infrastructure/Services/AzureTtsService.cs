@@ -5,7 +5,7 @@ using System.Text;
 
 namespace sketch_tale.Infrastructure.Services;
 
-public class AzureTtsService : ITtsService
+public class AzureTtsService : IAzureTtsService
 {
     private readonly HttpClient _httpClient;
     private readonly string _speechKey;

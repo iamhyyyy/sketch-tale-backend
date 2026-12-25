@@ -19,5 +19,16 @@ namespace sketch_tale.Infrastructure.Repositories
 
             return creditCost?.Cost ?? defaultCost;
         }
+        public async Task<int> GetCostByFeatureKey(string featureKey)
+        {
+            var creditCost = await _context.CreditCosts
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.FeatureKey == featureKey && x.IsActive);
+
+            if(creditCost != null)
+                return creditCost.Cost;
+
+            return 0;
+        }
     }
 }
