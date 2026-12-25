@@ -138,10 +138,9 @@ public class MappingProfile : Profile
         CreateMap<CreateVocabularyTemplateDto, VocabularyTemplate>()
             .ForMember(dest => dest.AudioUrlVi, opt => opt.MapFrom(src => src.AudioUrl ?? string.Empty));
         CreateMap<UpdateVocabularyTemplateDto, VocabularyTemplate>()
-            .ForMember(dest => dest.AudioUrlVi, opt => opt.Condition(src => src.AudioUrl != null))
-            .ForMember(dest => dest.AudioUrlVi, opt => opt.MapFrom(src => src.AudioUrl!));
+            .ForMember(dest => dest.AudioUrlVi, opt => opt.MapFrom(src => src.AudioUrl ?? string.Empty));
         CreateMap<VocabularyTemplate, VocabularyTemplateDto>()
-            .ForMember(dest => dest.AudioUrl, opt => opt.MapFrom(src => src.AudioUrlVi));
+            .ForMember(dest => dest.AudioUrl, opt => opt.MapFrom(src => string.IsNullOrWhiteSpace(src.AudioUrlVi) ? null : src.AudioUrlVi));
 
         CreateMap<RegisterChildDto, ChildProfile>();
 

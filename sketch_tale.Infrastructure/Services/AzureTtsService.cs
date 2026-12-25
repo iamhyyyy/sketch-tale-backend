@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using sketch_tale.Application.Interfaces.Services;
 using System.Security;
 using System.Text;
@@ -14,14 +14,22 @@ public class AzureTtsService : ITtsService
     public AzureTtsService(HttpClient httpClient, IConfiguration configuration)
     {
         _httpClient = httpClient;
-        _speechKey = configuration["AzureSpeech:Key"]
-            ?? throw new ArgumentNullException("Chưa cấu hình AzureSpeech:Key");
-        _speechRegion = configuration["AzureSpeech:Region"]
-            ?? throw new ArgumentNullException("Chưa cấu hình AzureSpeech:Region");
+        _speechKey = configuration["AzureSpeech:Key"] ?? string.Empty;
+        _speechRegion = configuration["AzureSpeech:Region"] ?? string.Empty;
     }
 
     public async Task<byte[]> GenerateAudioAsync(string text, CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(_speechKey) || string.IsNullOrWhiteSpace(_speechRegion))
+        {
+            throw new InvalidOperationException("Chưa cấu hình AzureSpeech:Key hoặc AzureSpeech:Region.");
+        }
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            throw new ArgumentException("Nội dung văn bản để tạo giọng nói không được để trống.");
+        }
+
         var endpoint = $"https://{_speechRegion}.tts.speech.microsoft.com/cognitiveservices/v1";
 
         // Escape ký tự đặc biệt để không bị lỗi định dạng XML/SSML

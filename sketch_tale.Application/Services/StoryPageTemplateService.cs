@@ -1,6 +1,8 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using sketch_tale.Application.DTOs;
+using sketch_tale.Application.Helpers;
 using sketch_tale.Application.Interfaces;
 using sketch_tale.Application.Interfaces.Repositories;
 using sketch_tale.Application.Interfaces.Services;
@@ -15,17 +17,23 @@ public class StoryPageTemplateService : IStoryPageTemplateService
     private readonly IMapper _mapper;
     private readonly ICloudinaryService _cloudinaryService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly ITtsService? _ttsService;
+    private readonly ILogger<StoryPageTemplateService>? _logger;
 
     public StoryPageTemplateService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
         ICloudinaryService cloudinaryService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        ITtsService? ttsService = null,
+        ILogger<StoryPageTemplateService>? logger = null)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _cloudinaryService = cloudinaryService;
         _currentUserService = currentUserService;
+        _ttsService = ttsService;
+        _logger = logger;
     }
 
     // Lấy toàn bộ page (bao gồm tất cả status)
@@ -72,6 +80,12 @@ public class StoryPageTemplateService : IStoryPageTemplateService
             throw new KeyNotFoundException($"Story template with id {storyId} was not found.");
         }
 
+        // Kiểm tra từ khóa hạn chế trước khi xử lý upload / TTS
+        await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(
+            _unitOfWork,
+            ("Nội dung trang (RawText)", dto.RawText),
+            ("Câu hỏi rẽ nhánh (ChoicePromptText)", dto.ChoicePromptText));
+
         var existingPages = (await _unitOfWork.StoryPageTemplateRepository.GetPagesByStoryIdAsync(storyId)).ToList();
 
         var entity = _mapper.Map<StoryPageTemplate>(dto);
@@ -103,6 +117,16 @@ public class StoryPageTemplateService : IStoryPageTemplateService
             {
                 entity.ChoicePromptAudioUrl = await _cloudinaryService.UploadAudioAsync(choicePromptAudioFile, "SketchTale/choice-prompts");
             }
+            else if (!string.IsNullOrWhiteSpace(entity.ChoicePromptText))
+            {
+                entity.ChoicePromptAudioUrl = await TtsAudioHelper.TryGenerateAndUploadAsync(
+                    _ttsService,
+                    _cloudinaryService,
+                    entity.ChoicePromptText,
+                    "choice_prompt",
+                    "SketchTale/choice-prompts",
+                    _logger);
+            }
         }
 
         // PageNumber chỉ dùng làm thứ tự hiển thị khi soạn
@@ -123,9 +147,20 @@ public class StoryPageTemplateService : IStoryPageTemplateService
             entity.BackgroundUrl = string.Empty;
         }
 
+        // Ưu tiên file audio upload; nếu không có và có RawText -> fallback TTS (lỗi vẫn lưu audio null)
         if (audioFile != null)
         {
             entity.AudioNarrationUrl = await _cloudinaryService.UploadAudioAsync(audioFile, "SketchTale/audios");
+        }
+        else if (!string.IsNullOrWhiteSpace(entity.RawText))
+        {
+            entity.AudioNarrationUrl = await TtsAudioHelper.TryGenerateAndUploadAsync(
+                _ttsService,
+                _cloudinaryService,
+                entity.RawText,
+                "page_narration",
+                "SketchTale/audios",
+                _logger);
         }
 
         entity.Status = CommonStatus.Draft;
@@ -187,6 +222,14 @@ public class StoryPageTemplateService : IStoryPageTemplateService
             newChoicePromptText = null;
         }
 
+        var effectiveRawText = dto.RawText ?? oldRawText;
+
+        // Kiểm tra từ khóa hạn chế trước khi xử lý upload / TTS
+        await ContentSafetyHelper.EnsureNoRestrictedKeywordsAsync(
+            _unitOfWork,
+            ("Nội dung trang (RawText)", effectiveRawText),
+            ("Câu hỏi rẽ nhánh (ChoicePromptText)", newChoicePromptText));
+
         _mapper.Map(dto, page);
 
         if (dto.RawText == null) page.RawText = oldRawText;
@@ -203,6 +246,21 @@ public class StoryPageTemplateService : IStoryPageTemplateService
         else if (choicePromptAudioFile != null)
         {
             page.ChoicePromptAudioUrl = await _cloudinaryService.UploadAudioAsync(choicePromptAudioFile, "SketchTale/choice-prompts");
+        }
+        else if (string.IsNullOrWhiteSpace(newChoicePromptText))
+        {
+            page.ChoicePromptAudioUrl = null;
+        }
+        else if (!string.Equals(oldChoicePromptText?.Trim(), newChoicePromptText, StringComparison.Ordinal)
+                 || string.IsNullOrWhiteSpace(oldChoicePromptAudioUrl))
+        {
+            page.ChoicePromptAudioUrl = await TtsAudioHelper.TryGenerateAndUploadAsync(
+                _ttsService,
+                _cloudinaryService,
+                newChoicePromptText,
+                "choice_prompt",
+                "SketchTale/choice-prompts",
+                _logger);
         }
         else
         {
@@ -223,9 +281,25 @@ public class StoryPageTemplateService : IStoryPageTemplateService
             page.BackgroundUrl = oldBackgroundUrl;
         }
 
+        // Ưu tiên file audio upload; nếu text đổi hoặc chưa có audio -> thử TTS (lỗi fallback null)
         if (audioFile != null)
         {
             page.AudioNarrationUrl = await _cloudinaryService.UploadAudioAsync(audioFile, "SketchTale/audios");
+        }
+        else if (string.IsNullOrWhiteSpace(page.RawText))
+        {
+            page.AudioNarrationUrl = null;
+        }
+        else if (!string.Equals(oldRawText?.Trim(), page.RawText.Trim(), StringComparison.Ordinal)
+                 || string.IsNullOrWhiteSpace(oldAudioNarrationUrl))
+        {
+            page.AudioNarrationUrl = await TtsAudioHelper.TryGenerateAndUploadAsync(
+                _ttsService,
+                _cloudinaryService,
+                page.RawText,
+                "page_narration",
+                "SketchTale/audios",
+                _logger);
         }
         else
         {
