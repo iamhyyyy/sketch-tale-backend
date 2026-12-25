@@ -19,7 +19,7 @@ public class StoryPageChoiceTemplateService : IStoryPageChoiceTemplateService
     private readonly IMapper _mapper;
     private readonly ICloudinaryService _cloudinaryService;
     private readonly ICurrentUserService _currentUserService;
-    private readonly ITtsService? _ttsService;
+    private readonly IAzureTtsService? _ttsService;
     private readonly ILogger<StoryPageChoiceTemplateService>? _logger;
 
     public StoryPageChoiceTemplateService(
@@ -27,7 +27,7 @@ public class StoryPageChoiceTemplateService : IStoryPageChoiceTemplateService
         IMapper mapper,
         ICloudinaryService cloudinaryService,
         ICurrentUserService currentUserService,
-        ITtsService? ttsService = null,
+        IAzureTtsService? ttsService = null,
         ILogger<StoryPageChoiceTemplateService>? logger = null)
     {
         _unitOfWork = unitOfWork;

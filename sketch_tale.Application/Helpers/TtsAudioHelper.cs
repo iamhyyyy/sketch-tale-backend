@@ -10,7 +10,7 @@ namespace sketch_tale.Application.Helpers;
 public static class TtsAudioHelper
 {
     public static async Task<string?> TryGenerateAndUploadAsync(
-        ITtsService? ttsService,
+        IAzureTtsService? ttsService,
         ICloudinaryService? cloudinaryService,
         string? text,
         string filePrefix,

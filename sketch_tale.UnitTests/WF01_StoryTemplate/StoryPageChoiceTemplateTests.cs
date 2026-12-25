@@ -23,7 +23,7 @@ namespace sketch_tale.UnitTests.WF01_StoryTemplate
         private readonly Mock<IStoryPageTemplateRepository> _mockPageRepo;
         private readonly Mock<IStoryPageChoiceTemplateRepository> _mockChoiceRepo;
         private readonly Mock<IRestrictedKeywordRepository> _mockKeywordRepo;
-        private readonly Mock<ITtsService> _mockTtsService;
+        private readonly Mock<IAzureTtsService> _mockTtsService;
 
         private readonly StoryPageChoiceTemplateService _choiceService;
 
@@ -38,7 +38,7 @@ namespace sketch_tale.UnitTests.WF01_StoryTemplate
             _mockPageRepo = new Mock<IStoryPageTemplateRepository>();
             _mockChoiceRepo = new Mock<IStoryPageChoiceTemplateRepository>();
             _mockKeywordRepo = new Mock<IRestrictedKeywordRepository>();
-            _mockTtsService = new Mock<ITtsService>();
+            _mockTtsService = new Mock<IAzureTtsService>();
 
             _mockUnitOfWork.Setup(u => u.StoryTemplateRepository).Returns(_mockStoryRepo.Object);
             _mockUnitOfWork.Setup(u => u.StoryPageTemplateRepository).Returns(_mockPageRepo.Object);
