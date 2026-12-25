@@ -15,14 +15,14 @@ public class VocabularyTemplateService : IVocabularyTemplateService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
     private readonly ICloudinaryService? _cloudinaryService;
-    private readonly ITtsService? _ttsService;
+    private readonly IAzureTtsService? _ttsService;
     private readonly ILogger<VocabularyTemplateService>? _logger;
 
     public VocabularyTemplateService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
         ICloudinaryService? cloudinaryService = null,
-        ITtsService? ttsService = null,
+        IAzureTtsService? ttsService = null,
         ILogger<VocabularyTemplateService>? logger = null)
     {
         _unitOfWork = unitOfWork;

@@ -18,7 +18,7 @@ public class StoryQuizTemplateService : IStoryQuizTemplateService
     private readonly IMapper _mapper;
     private readonly ICloudinaryService _cloudinaryService;
     private readonly ICurrentUserService _currentUserService;
-    private readonly ITtsService? _ttsService;
+    private readonly IAzureTtsService? _ttsService;
     private readonly ILogger<StoryQuizTemplateService>? _logger;
 
     public StoryQuizTemplateService(
@@ -26,7 +26,7 @@ public class StoryQuizTemplateService : IStoryQuizTemplateService
         IMapper mapper, 
         ICloudinaryService cloudinaryService,
         ICurrentUserService currentUserService,
-        ITtsService? ttsService = null,
+        IAzureTtsService? ttsService = null,
         ILogger<StoryQuizTemplateService>? logger = null)
     {
         _unitOfWork = unitOfWork;
