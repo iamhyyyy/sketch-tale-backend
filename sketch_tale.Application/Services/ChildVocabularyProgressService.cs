@@ -30,9 +30,13 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
     // Ghi nhận bé nhấn nghe phát âm từ vựng (tự tăng lượt nghe & đánh dấu đã học)
     public async Task<ChildVocabularyProgressDto> RecordListenAsync(RecordVocabularyListenDto dto)
     {
-        if (dto.VocabularyTemplateId == Guid.Empty)
+        var requestedVocabId = dto.VocabularyCustomId.HasValue && dto.VocabularyCustomId != Guid.Empty
+            ? dto.VocabularyCustomId.Value
+            : dto.VocabularyTemplateId;
+
+        if (requestedVocabId == Guid.Empty)
         {
-            throw new ArgumentException("VocabularyTemplateId không hợp lệ.");
+            throw new ArgumentException("VocabularyTemplateId hoặc VocabularyCustomId không hợp lệ.");
         }
 
         if (dto.ListenIncrement <= 0)
@@ -40,21 +44,26 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
             throw new ArgumentException("Số lượt nghe tăng thêm phải lớn hơn 0.");
         }
 
-        var vocabulary = await _unitOfWork.VocabularyTemplateRepository.GetByIdAsync(dto.VocabularyTemplateId);
-        if (vocabulary == null)
+        var (templateVocab, customVocab) = await ResolveVocabularyAsync(requestedVocabId, dto.VocabularyCustomId.HasValue);
+        if (templateVocab == null && customVocab == null)
         {
-            throw new KeyNotFoundException($"Từ vựng với Id {dto.VocabularyTemplateId} không tồn tại.");
+            throw new KeyNotFoundException($"Từ vựng với Id {requestedVocabId} không tồn tại.");
         }
 
+        bool isCustom = customVocab != null;
         Guid childProfileId = await ResolveAndAuthorizeActiveChildAsync(dto.ChildProfileId);
 
-        var progress = await _unitOfWork.ChildVocabularyProgressRepository.GetByChildAndVocabularyAsync(childProfileId, dto.VocabularyTemplateId);
+        var progress = isCustom
+            ? await _unitOfWork.ChildVocabularyProgressRepository.GetByChildAndCustomVocabularyAsync(childProfileId, requestedVocabId)
+            : await _unitOfWork.ChildVocabularyProgressRepository.GetByChildAndVocabularyAsync(childProfileId, requestedVocabId);
+
         if (progress == null)
         {
             progress = new ChildVocabularyProgress
             {
                 ChildProfileId = childProfileId,
-                VocabularyTemplateId = dto.VocabularyTemplateId,
+                VocabularyTemplateId = isCustom ? null : requestedVocabId,
+                VocabularyCustomId = isCustom ? requestedVocabId : null,
                 TotalListenCount = dto.ListenIncrement,
                 IsLearned = true
             };
@@ -70,35 +79,46 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
 
         await _unitOfWork.CompleteAsync();
 
-        progress.VocabularyTemplate = vocabulary;
+        progress.VocabularyTemplate = templateVocab;
+        progress.VocabularyCustom = customVocab;
+        var wordVi = isCustom ? customVocab!.WordVi : templateVocab!.WordVi;
         var resultDto = await MapToProgressDtoAsync(progress);
-        resultDto.Message = $"Bé đã nghe và học từ '{vocabulary.WordVi}' tổng cộng {progress.TotalListenCount} lần! 🔊";
+        resultDto.Message = $"Bé đã nghe và học từ '{wordVi}' tổng cộng {progress.TotalListenCount} lần! 🔊";
         return resultDto;
     }
 
     // Đánh dấu từ vựng đã học (IsLearned = true) hoặc chưa học (IsLearned = false)
     public async Task<ChildVocabularyProgressDto> MarkLearnedAsync(MarkVocabularyLearnedDto dto)
     {
-        if (dto.VocabularyTemplateId == Guid.Empty)
+        var requestedVocabId = dto.VocabularyCustomId.HasValue && dto.VocabularyCustomId != Guid.Empty
+            ? dto.VocabularyCustomId.Value
+            : dto.VocabularyTemplateId;
+
+        if (requestedVocabId == Guid.Empty)
         {
-            throw new ArgumentException("VocabularyTemplateId không hợp lệ.");
+            throw new ArgumentException("VocabularyTemplateId hoặc VocabularyCustomId không hợp lệ.");
         }
 
-        var vocabulary = await _unitOfWork.VocabularyTemplateRepository.GetByIdAsync(dto.VocabularyTemplateId);
-        if (vocabulary == null)
+        var (templateVocab, customVocab) = await ResolveVocabularyAsync(requestedVocabId, dto.VocabularyCustomId.HasValue);
+        if (templateVocab == null && customVocab == null)
         {
-            throw new KeyNotFoundException($"Từ vựng với Id {dto.VocabularyTemplateId} không tồn tại.");
+            throw new KeyNotFoundException($"Từ vựng với Id {requestedVocabId} không tồn tại.");
         }
 
+        bool isCustom = customVocab != null;
         Guid childProfileId = await ResolveAndAuthorizeActiveChildAsync(dto.ChildProfileId);
 
-        var progress = await _unitOfWork.ChildVocabularyProgressRepository.GetByChildAndVocabularyAsync(childProfileId, dto.VocabularyTemplateId);
+        var progress = isCustom
+            ? await _unitOfWork.ChildVocabularyProgressRepository.GetByChildAndCustomVocabularyAsync(childProfileId, requestedVocabId)
+            : await _unitOfWork.ChildVocabularyProgressRepository.GetByChildAndVocabularyAsync(childProfileId, requestedVocabId);
+
         if (progress == null)
         {
             progress = new ChildVocabularyProgress
             {
                 ChildProfileId = childProfileId,
-                VocabularyTemplateId = dto.VocabularyTemplateId,
+                VocabularyTemplateId = isCustom ? null : requestedVocabId,
+                VocabularyCustomId = isCustom ? requestedVocabId : null,
                 TotalListenCount = 0,
                 IsLearned = dto.IsLearned
             };
@@ -113,11 +133,13 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
 
         await _unitOfWork.CompleteAsync();
 
-        progress.VocabularyTemplate = vocabulary;
+        progress.VocabularyTemplate = templateVocab;
+        progress.VocabularyCustom = customVocab;
+        var wordVi = isCustom ? customVocab!.WordVi : templateVocab!.WordVi;
         var resultDto = await MapToProgressDtoAsync(progress);
         resultDto.Message = dto.IsLearned
-            ? $"Đã đánh dấu bé đã học từ '{vocabulary.WordVi}'! 🎉"
-            : $"Đã đánh dấu từ '{vocabulary.WordVi}' là chưa học.";
+            ? $"Đã đánh dấu bé đã học từ '{wordVi}'! 🎉"
+            : $"Đã đánh dấu từ '{wordVi}' là chưa học.";
         return resultDto;
     }
 
@@ -125,27 +147,34 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
     {
         await ValidateChildAccessAsync(childProfileId);
 
-        var vocabulary = await _unitOfWork.VocabularyTemplateRepository.GetByIdAsync(vocabularyTemplateId);
-        if (vocabulary == null)
+        var (templateVocab, customVocab) = await ResolveVocabularyAsync(vocabularyTemplateId, forceCustom: false);
+        if (templateVocab == null && customVocab == null)
         {
             throw new KeyNotFoundException($"Từ vựng với Id {vocabularyTemplateId} không tồn tại.");
         }
 
-        var progress = await _unitOfWork.ChildVocabularyProgressRepository.GetByChildAndVocabularyAsync(childProfileId, vocabularyTemplateId);
+        bool isCustom = customVocab != null;
+        var progress = isCustom
+            ? await _unitOfWork.ChildVocabularyProgressRepository.GetByChildAndCustomVocabularyAsync(childProfileId, vocabularyTemplateId)
+            : await _unitOfWork.ChildVocabularyProgressRepository.GetByChildAndVocabularyAsync(childProfileId, vocabularyTemplateId);
+
         if (progress == null)
         {
             var emptyProgress = new ChildVocabularyProgress
             {
                 ChildProfileId = childProfileId,
-                VocabularyTemplateId = vocabularyTemplateId,
+                VocabularyTemplateId = isCustom ? null : vocabularyTemplateId,
+                VocabularyCustomId = isCustom ? vocabularyTemplateId : null,
                 TotalListenCount = 0,
                 IsLearned = false,
-                VocabularyTemplate = vocabulary
+                VocabularyTemplate = templateVocab,
+                VocabularyCustom = customVocab
             };
             return await MapToProgressDtoAsync(emptyProgress);
         }
 
-        progress.VocabularyTemplate ??= vocabulary;
+        progress.VocabularyTemplate ??= templateVocab;
+        progress.VocabularyCustom ??= customVocab;
         return await MapToProgressDtoAsync(progress);
     }
 
@@ -267,29 +296,50 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
             throw new ArgumentException("Danh sách trang đã đọc (VisitedPageIds) không được để trống.");
         }
 
-        var existingProgresses = (await _unitOfWork.ChildVocabularyProgressRepository.GetByChildProfileIdAsync(childProfileId))
+        var allProgresses = (await _unitOfWork.ChildVocabularyProgressRepository.GetByChildProfileIdAsync(childProfileId)).ToList();
+        var existingTemplateProgresses = allProgresses
             .Where(p => p.VocabularyTemplateId.HasValue)
             .ToDictionary(p => p.VocabularyTemplateId!.Value, p => p);
+        var existingCustomProgresses = allProgresses
+            .Where(p => p.VocabularyCustomId.HasValue)
+            .ToDictionary(p => p.VocabularyCustomId!.Value, p => p);
 
         var storyTitlesByStoryId = new Dictionary<Guid, string?>();
         var result = new List<ChildVocabularyProgressDto>();
 
         foreach (var pageId in distinctPageIds)
         {
-            var page = await _unitOfWork.StoryPageTemplateRepository.GetByIdAsync(pageId);
-            if (page == null || page.Status == CommonStatus.Inactive)
+            var templatePage = await _unitOfWork.StoryPageTemplateRepository.GetByIdAsync(pageId);
+            if (templatePage != null)
+            {
+                if (templatePage.Status == CommonStatus.Inactive) continue;
+
+                if (!storyTitlesByStoryId.TryGetValue(templatePage.StoryTemplateId, out var storyTitle))
+                {
+                    storyTitle = await _unitOfWork.ChildVocabularyProgressRepository.GetStoryTitleByIdAsync(templatePage.StoryTemplateId);
+                    storyTitlesByStoryId[templatePage.StoryTemplateId] = storyTitle;
+                }
+
+                var vocabs = await _unitOfWork.VocabularyTemplateRepository.GetVocabsByPageIdAsync(pageId);
+                AppendPageVocabularies(result, childProfileId, vocabs, existingTemplateProgresses, templatePage, storyTitle);
+                continue;
+            }
+
+            var customPage = await _unitOfWork.StoryPageCustomRepository.GetByIdAsync(pageId);
+            if (customPage == null || customPage.Status == CommonStatus.Inactive)
             {
                 continue;
             }
 
-            if (!storyTitlesByStoryId.TryGetValue(page.StoryTemplateId, out var storyTitle))
+            if (!storyTitlesByStoryId.TryGetValue(customPage.StoryCustomId, out var customStoryTitle))
             {
-                storyTitle = await _unitOfWork.ChildVocabularyProgressRepository.GetStoryTitleByIdAsync(page.StoryTemplateId);
-                storyTitlesByStoryId[page.StoryTemplateId] = storyTitle;
+                var customStory = await _unitOfWork.StoryCustomRepository.GetByIdAsync(customPage.StoryCustomId);
+                customStoryTitle = customStory?.Title;
+                storyTitlesByStoryId[customPage.StoryCustomId] = customStoryTitle;
             }
 
-            var vocabs = await _unitOfWork.VocabularyTemplateRepository.GetVocabsByPageIdAsync(pageId);
-            AppendPageVocabularies(result, childProfileId, vocabs, existingProgresses, page, storyTitle);
+            var customVocabs = await _unitOfWork.VocabularyCustomRepository.GetVocabsByPageIdAsync(pageId);
+            AppendCustomPageVocabularies(result, childProfileId, customVocabs, existingCustomProgresses, customPage, customStoryTitle);
         }
 
         return result;
@@ -378,13 +428,78 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
         return childProfile;
     }
 
+    private async Task<(VocabularyTemplate? Template, VocabularyCustom? Custom)> ResolveVocabularyAsync(
+        Guid vocabId,
+        bool forceCustom)
+    {
+        if (forceCustom)
+        {
+            return (null, await _unitOfWork.VocabularyCustomRepository.GetByIdAsync(vocabId));
+        }
+
+        var template = await _unitOfWork.VocabularyTemplateRepository.GetByIdAsync(vocabId);
+        if (template != null)
+        {
+            return (template, null);
+        }
+
+        return (null, await _unitOfWork.VocabularyCustomRepository.GetByIdAsync(vocabId));
+    }
+
+    private void AppendCustomPageVocabularies(
+        List<ChildVocabularyProgressDto> result,
+        Guid childProfileId,
+        IEnumerable<VocabularyCustom> vocabs,
+        Dictionary<Guid, ChildVocabularyProgress> existingProgresses,
+        StoryPageCustom page,
+        string? storyTitle)
+    {
+        foreach (var vocab in vocabs)
+        {
+            if (existingProgresses.TryGetValue(vocab.Id, out var progress))
+            {
+                progress.VocabularyCustom ??= vocab;
+                var dto = BuildProgressDto(progress, null, null, storyTitle);
+                dto.PageNumber = page.PageNumber;
+                dto.StoryTemplateId = page.StoryCustomId;
+                result.Add(dto);
+            }
+            else
+            {
+                var emptyProgress = new ChildVocabularyProgress
+                {
+                    ChildProfileId = childProfileId,
+                    VocabularyCustomId = vocab.Id,
+                    TotalListenCount = 0,
+                    IsLearned = false,
+                    VocabularyCustom = vocab
+                };
+                var dto = BuildProgressDto(emptyProgress, null, null, storyTitle);
+                dto.PageNumber = page.PageNumber;
+                dto.StoryTemplateId = page.StoryCustomId;
+                result.Add(dto);
+            }
+        }
+    }
+
     private async Task<ChildVocabularyProgressDto> MapToProgressDtoAsync(ChildVocabularyProgress progress)
     {
         var vocabId = ResolveVocabularyId(progress);
         var vocab = progress.VocabularyTemplate;
-        if (vocab == null && !progress.IsCustomVocabulary && vocabId != Guid.Empty)
+        var customVocab = progress.VocabularyCustom;
+
+        if (vocab == null && customVocab == null && vocabId != Guid.Empty)
         {
-            vocab = await _unitOfWork.VocabularyTemplateRepository.GetByIdAsync(vocabId);
+            if (progress.IsCustomVocabulary)
+            {
+                customVocab = await _unitOfWork.VocabularyCustomRepository.GetByIdAsync(vocabId);
+                progress.VocabularyCustom = customVocab;
+            }
+            else
+            {
+                vocab = await _unitOfWork.VocabularyTemplateRepository.GetByIdAsync(vocabId);
+                progress.VocabularyTemplate = vocab;
+            }
         }
 
         StoryPageTemplate? page = null;
@@ -396,6 +511,18 @@ public class ChildVocabularyProgressService : IChildVocabularyProgressService
             if (page != null)
             {
                 storyTitle = await _unitOfWork.ChildVocabularyProgressRepository.GetStoryTitleByIdAsync(page.StoryTemplateId);
+            }
+        }
+        else if (customVocab != null && customVocab.StoryPageCustomId != Guid.Empty)
+        {
+            var customPage = await _unitOfWork.StoryPageCustomRepository.GetByIdAsync(customVocab.StoryPageCustomId);
+            if (customPage != null)
+            {
+                var customStory = await _unitOfWork.StoryCustomRepository.GetByIdAsync(customPage.StoryCustomId);
+                var dto = BuildProgressDto(progress, null, null, customStory?.Title);
+                dto.PageNumber = customPage.PageNumber;
+                dto.StoryTemplateId = customPage.StoryCustomId;
+                return dto;
             }
         }
 

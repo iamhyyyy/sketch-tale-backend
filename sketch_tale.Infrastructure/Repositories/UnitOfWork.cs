@@ -43,6 +43,13 @@ public class UnitOfWork : IUnitOfWork
     private IGeneratedStoryRepository _generatedStoryRepository = null!;
     private IAICharacterGenerateRepository _aICharacterGenerateRepository = null!;
     private IAdminDashboardRepository _adminDashboardRepository = null!;
+    private IStoryCustomRepository _storyCustomRepository = null!;
+    private IStoryRoleCustomRepository _storyRoleCustomRepository = null!;
+    private IStoryPageCustomRepository _storyPageCustomRepository = null!;
+    private ICharacterSlotCustomRepository _characterSlotCustomRepository = null!;
+    private IStoryPageChoiceCustomRepository _storyPageChoiceCustomRepository = null!;
+    private IVocabularyCustomRepository _vocabularyCustomRepository = null!;
+    private IStoryQuizCustomRepository _storyQuizCustomRepository = null!;
     public UnitOfWork(AppDbContext context)
     {
         _context = context;
@@ -98,6 +105,13 @@ public class UnitOfWork : IUnitOfWork
     public IGeneratedStoryRepository GeneratedStoryRepository => _generatedStoryRepository ??= new GeneratedStoryRepository(_context);
     public IAICharacterGenerateRepository AICharacterGenerateRepository => _aICharacterGenerateRepository ??= new AICharacterGenerateRepository(_context);
     public IAdminDashboardRepository AdminDashboardRepository => _adminDashboardRepository ??= new AdminDashboardRepository(_context);
+    public IStoryCustomRepository StoryCustomRepository => _storyCustomRepository ??= new StoryCustomRepository(_context);
+    public IStoryRoleCustomRepository StoryRoleCustomRepository => _storyRoleCustomRepository ??= new StoryRoleCustomRepository(_context);
+    public IStoryPageCustomRepository StoryPageCustomRepository => _storyPageCustomRepository ??= new StoryPageCustomRepository(_context);
+    public ICharacterSlotCustomRepository CharacterSlotCustomRepository => _characterSlotCustomRepository ??= new CharacterSlotCustomRepository(_context);
+    public IStoryPageChoiceCustomRepository StoryPageChoiceCustomRepository => _storyPageChoiceCustomRepository ??= new StoryPageChoiceCustomRepository(_context);
+    public IVocabularyCustomRepository VocabularyCustomRepository => _vocabularyCustomRepository ??= new VocabularyCustomRepository(_context);
+    public IStoryQuizCustomRepository StoryQuizCustomRepository => _storyQuizCustomRepository ??= new StoryQuizCustomRepository(_context);
 
     public async Task<int> CompleteAsync()
     {

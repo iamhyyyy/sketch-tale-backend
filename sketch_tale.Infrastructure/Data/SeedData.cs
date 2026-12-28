@@ -205,6 +205,14 @@ public class SeedData
                 FeatureNameVi = "Tạo âm thanh",
                 FeatureNameEn = "Gen Audio Vbee",
                 CreateBy = SystemUserId
+            },
+            new CreditCost
+            {
+                FeatureKey = "CustomStory",
+                Cost = 100,
+                FeatureNameVi = "Tùy chỉnh truyện cho bé",
+                FeatureNameEn = "Custom Story",
+                CreateBy = SystemUserId
             }
         );
 

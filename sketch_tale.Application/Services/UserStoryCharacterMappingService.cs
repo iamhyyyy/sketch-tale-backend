@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using sketch_tale.Application.DTOs;
 using sketch_tale.Application.Interfaces;
 using sketch_tale.Application.Interfaces.Repositories;
@@ -51,31 +51,48 @@ namespace sketch_tale.Application.Services
         {
             var item = _mapper.Map<UserStoryCharacterMapping>(dto);
 
-            var roleTemplate = await _unitOfWork.StoryRoleTemplateRepository.GetByIdAsync(item.StoryRoleId);
-            if(roleTemplate == null) throw new Exception("Vai trò trên không tồn tại");
+            bool canFly;
+            bool canSwim;
+            CharTypeCategory category;
+            bool requiresParentApproval;
+
+            if (item.IsCustomRole)
+            {
+                var roleCustom = await _unitOfWork.StoryRoleCustomRepository.GetByIdAsync(item.StoryRoleId);
+                if (roleCustom == null) throw new Exception("Vai trò trên không tồn tại");
+                canFly = roleCustom.CanFly;
+                canSwim = roleCustom.CanSwim;
+                category = roleCustom.Category;
+                requiresParentApproval = roleCustom.RequiresParentApproval;
+            }
+            else
+            {
+                var roleTemplate = await _unitOfWork.StoryRoleTemplateRepository.GetByIdAsync(item.StoryRoleId);
+                if (roleTemplate == null) throw new Exception("Vai trò trên không tồn tại");
+                canFly = roleTemplate.CanFly;
+                canSwim = roleTemplate.CanSwim;
+                category = roleTemplate.Category;
+                requiresParentApproval = roleTemplate.RequiresParentApproval;
+            }
+
             var character = await _unitOfWork.CharacterRepository.GetByIdIncludeCharType(item.CharacterId);
-            
 
             //check nvat có tồn tại ko
             if (character == null) throw new Exception("Nhân vật trên không tồn tại");
             if (character.Status != CharacterStatus.Approved) throw new Exception("Bạn không có quyền sử dụng nhân vật này");
-            //var aiChar = await _unitOfWork.AICharacterGenerateRepository.GetByIdAsync(character.AICharacterGenerateId);
-
 
             var charType = await _unitOfWork.CharTypeRepository.GetByIdAsync(character.AICharacterGenerate.CharTypeId);
             if (charType == null) throw new Exception("Loại nhân vật không tồn tại");
 
-
             //check canFly, canSwim
-            if (roleTemplate.CanFly != charType.CanFly) throw new Exception("Nhân vật không thể bơi");
-            if (roleTemplate.CanSwim != charType.CanSwim) throw new Exception("Nhân vật không thể bay");
-            if (roleTemplate.Category != charType.Category) throw new Exception("Nhóm nhân vật không khớp");
+            if (canFly != charType.CanFly) throw new Exception("Nhân vật không thể bơi");
+            if (canSwim != charType.CanSwim) throw new Exception("Nhân vật không thể bay");
+            if (category != charType.Category) throw new Exception("Nhóm nhân vật không khớp");
 
             //check coi có cần parent duyệt ko
-            if (roleTemplate.RequiresParentApproval) item.ParentApprovalStatus = ParentApprovalStatus.Pending;
-            else item.ParentApprovalStatus = ParentApprovalStatus.NotRequired;
-
-
+            item.ParentApprovalStatus = requiresParentApproval
+                ? ParentApprovalStatus.Pending
+                : ParentApprovalStatus.NotRequired;
 
             await _unitOfWork.UserStoryCharacterMappingRepository.AddAsync(item);
             await _unitOfWork.CompleteAsync();

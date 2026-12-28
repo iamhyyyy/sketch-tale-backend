@@ -9,6 +9,7 @@ namespace sketch_tale.Application.DTOs;
 public class RecordVocabularyListenDto
 {
     public Guid VocabularyTemplateId { get; set; }
+    public Guid? VocabularyCustomId { get; set; }
     public Guid? ChildProfileId { get; set; }
     public int ListenIncrement { get; set; } = 1;
 }
@@ -19,6 +20,7 @@ public class RecordVocabularyListenDto
 public class MarkVocabularyLearnedDto
 {
     public Guid VocabularyTemplateId { get; set; }
+    public Guid? VocabularyCustomId { get; set; }
     public Guid? ChildProfileId { get; set; }
     public bool IsLearned { get; set; } = true;
 }

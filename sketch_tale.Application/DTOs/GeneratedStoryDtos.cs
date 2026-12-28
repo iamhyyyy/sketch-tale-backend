@@ -13,7 +13,8 @@ namespace sketch_tale.Application.DTOs
 
     public class GenerateStoryRequestDto
     {
-        public Guid StoryTemplateId { get; set; }
+        public Guid? StoryTemplateId { get; set; }
+        public Guid? StoryCustomId { get; set; }
         public Guid? ChildProfileId { get; set; }
     }
 

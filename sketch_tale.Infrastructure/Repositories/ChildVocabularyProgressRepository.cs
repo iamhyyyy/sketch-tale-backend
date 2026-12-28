@@ -22,6 +22,13 @@ public class ChildVocabularyProgressRepository : GenericRepository<ChildVocabula
             .FirstOrDefaultAsync(p => p.ChildProfileId == childProfileId && p.VocabularyTemplateId == vocabularyTemplateId);
     }
 
+    public async Task<ChildVocabularyProgress?> GetByChildAndCustomVocabularyAsync(Guid childProfileId, Guid vocabularyCustomId)
+    {
+        return await _dbSet
+            .Include(p => p.VocabularyCustom)
+            .FirstOrDefaultAsync(p => p.ChildProfileId == childProfileId && p.VocabularyCustomId == vocabularyCustomId);
+    }
+
     public async Task<IEnumerable<ChildVocabularyProgress>> GetByChildProfileIdAsync(Guid childProfileId)
     {
         return await _dbSet
