@@ -7,9 +7,41 @@ namespace sketch_tale.Application.Helpers;
 /// </summary>
 public static class StoryGraphValidator
 {
+    private sealed record GraphPageNode(
+        Guid Id,
+        int PageNumber,
+        string? RawText,
+        string? BackgroundUrl,
+        bool IsStartPage,
+        bool IsEndingPage);
+
+    private sealed record GraphChoiceEdge(
+        Guid SourcePageId,
+        Guid TargetPageId,
+        bool RequiredCanFly,
+        bool RequiredCanSwim);
+
     public static List<string> Validate(
         IReadOnlyCollection<StoryPageTemplate> validPages,
         IReadOnlyCollection<StoryPageChoiceTemplate> choices)
+    {
+        var nodes = validPages.Select(p => new GraphPageNode(p.Id, p.PageNumber, p.RawText, p.BackgroundUrl, p.IsStartPage, p.IsEndingPage)).ToList();
+        var edges = choices.Select(c => new GraphChoiceEdge(c.SourcePageId, c.TargetPageId, c.RequiredCanFly, c.RequiredCanSwim)).ToList();
+        return ValidateCore(nodes, edges);
+    }
+
+    public static List<string> Validate(
+        IReadOnlyCollection<StoryPageCustom> validPages,
+        IReadOnlyCollection<StoryPageChoiceCustom> choices)
+    {
+        var nodes = validPages.Select(p => new GraphPageNode(p.Id, p.PageNumber, p.RawText, p.BackgroundUrl, p.IsStartPage, p.IsEndingPage)).ToList();
+        var edges = choices.Select(c => new GraphChoiceEdge(c.SourcePageId, c.TargetPageId, c.RequiredCanFly, c.RequiredCanSwim)).ToList();
+        return ValidateCore(nodes, edges);
+    }
+
+    private static List<string> ValidateCore(
+        IReadOnlyCollection<GraphPageNode> validPages,
+        IReadOnlyCollection<GraphChoiceEdge> choices)
     {
         var errors = new List<string>();
         if (validPages.Count == 0)
@@ -55,7 +87,7 @@ public static class StoryGraphValidator
             }
 
             outgoingByPage.TryGetValue(page.Id, out var outgoing);
-            outgoing ??= new List<StoryPageChoiceTemplate>();
+            outgoing ??= new List<GraphChoiceEdge>();
 
             if (page.IsEndingPage)
             {

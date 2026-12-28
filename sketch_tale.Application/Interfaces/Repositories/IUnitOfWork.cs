@@ -38,4 +38,11 @@ public interface IUnitOfWork : IDisposable
     IGeneratedStoryRepository GeneratedStoryRepository { get; }
     IAICharacterGenerateRepository AICharacterGenerateRepository { get; }
     IAdminDashboardRepository AdminDashboardRepository { get; }
+    IStoryCustomRepository StoryCustomRepository { get; }
+    IStoryRoleCustomRepository StoryRoleCustomRepository { get; }
+    IStoryPageCustomRepository StoryPageCustomRepository { get; }
+    ICharacterSlotCustomRepository CharacterSlotCustomRepository { get; }
+    IStoryPageChoiceCustomRepository StoryPageChoiceCustomRepository { get; }
+    IVocabularyCustomRepository VocabularyCustomRepository { get; }
+    IStoryQuizCustomRepository StoryQuizCustomRepository { get; }
 }

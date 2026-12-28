@@ -19,6 +19,7 @@ public class ChildQuizAnswerRepository : GenericRepository<ChildQuizAnswer>, ICh
     {
         return await _dbSet
             .Include(a => a.StoryQuizTemplate)
+            .Include(a => a.StoryQuizCustom)
             .Where(a => a.ReadingLogId == readingLogId)
             .OrderBy(a => a.CreatedAt)
             .ToListAsync();
@@ -31,10 +32,18 @@ public class ChildQuizAnswerRepository : GenericRepository<ChildQuizAnswer>, ICh
             .FirstOrDefaultAsync(a => a.ReadingLogId == readingLogId && a.StoryQuizTemplateId == storyQuizTemplateId);
     }
 
+    public async Task<ChildQuizAnswer?> GetCustomAnswerAsync(Guid readingLogId, Guid storyQuizCustomId)
+    {
+        return await _dbSet
+            .Include(a => a.StoryQuizCustom)
+            .FirstOrDefaultAsync(a => a.ReadingLogId == readingLogId && a.StoryQuizCustomId == storyQuizCustomId);
+    }
+
     public async Task<IEnumerable<ChildQuizAnswer>> GetAnswersByChildProfileIdAsync(Guid childProfileId)
     {
         return await _dbSet
             .Include(a => a.StoryQuizTemplate)
+            .Include(a => a.StoryQuizCustom)
             .Include(a => a.ReadingLog)
             .Where(a => a.ChildProfileId == childProfileId)
             .OrderByDescending(a => a.CreatedAt)

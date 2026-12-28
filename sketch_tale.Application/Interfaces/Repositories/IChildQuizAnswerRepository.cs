@@ -9,5 +9,6 @@ public interface IChildQuizAnswerRepository : IGenericRepository<ChildQuizAnswer
 {
     Task<IEnumerable<ChildQuizAnswer>> GetAnswersByReadingLogIdAsync(Guid readingLogId);
     Task<ChildQuizAnswer?> GetAnswerAsync(Guid readingLogId, Guid storyQuizTemplateId);
+    Task<ChildQuizAnswer?> GetCustomAnswerAsync(Guid readingLogId, Guid storyQuizCustomId);
     Task<IEnumerable<ChildQuizAnswer>> GetAnswersByChildProfileIdAsync(Guid childProfileId);
 }

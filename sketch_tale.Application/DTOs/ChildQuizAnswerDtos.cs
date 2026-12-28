@@ -7,6 +7,7 @@ public class CreateChildQuizAnswerDto
 {
     public Guid ReadingLogId { get; set; }
     public Guid StoryQuizTemplateId { get; set; }
+    public Guid? StoryQuizCustomId { get; set; }
     public Guid? ChildProfileId { get; set; }
     public int SelectedOptionIndex { get; set; }
     public int ResponseTimeSeconds { get; set; }
@@ -23,6 +24,7 @@ public class ReadingQuizQuestionDto
 {
     public Guid StoryQuizTemplateId { get; set; }
     public Guid StoryPageTemplateId { get; set; }
+    public bool IsCustomQuiz { get; set; }
     public int PageNumber { get; set; }
     public string QuestionText { get; set; } = string.Empty;
     public string? QuestionAudioUrl { get; set; }

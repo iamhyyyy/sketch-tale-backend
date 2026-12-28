@@ -174,6 +174,16 @@ public class MappingProfile : Profile
         CreateMap<ReadingLog, ReadingLogDto>().ReverseMap();
         CreateMap<ReadingLog, CompletedReadingLogDto>().ReverseMap();
 
+        // Story Custom
+        CreateMap<StoryCustom, StoryCustomDto>().ReverseMap();
+        CreateMap<StoryRoleCustom, StoryRoleCustomDto>().ReverseMap();
+        CreateMap<StoryPageCustom, StoryPageCustomDto>().ReverseMap();
+        CreateMap<CharacterSlotCustom, CharacterSlotCustomDto>().ReverseMap();
+        CreateMap<StoryPageChoiceCustom, StoryPageChoiceCustomDto>().ReverseMap();
+        CreateMap<VocabularyCustom, VocabularyCustomDto>().ReverseMap();
+        CreateMap<StoryQuizCustom, StoryQuizCustomDto>()
+            .ForMember(dest => dest.Options, opt => opt.Ignore());
+
 
         CreateMap<CharType, AiAllowedCharTypeDto>();
 
