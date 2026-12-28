@@ -45,12 +45,22 @@ namespace sketch_tale.Application.DTOs
         public Guid ChildProfileId { get; set; }
     }
 
+    public class AiDetectedCharacterDto
+    {
+        public int CharacterIndex { get; set; }
+        public string? Label { get; set; }
+        public string? Prompt { get; set; }
+        public List<string>? DetectedTags { get; set; }
+        public List<Guid> SuggestedCharTypeIds { get; set; } = new();
+    }
+
     public class AiAnalyzeResultDto
     {
         public bool IsRecognized { get; set; }
         public string? Prompt { get; set; }
         public List<string>? DetectedTags { get; set; }
         public List<Guid> SuggestedCharTypeIds { get; set; } = new();
+        public List<AiDetectedCharacterDto> DetectedCharacters { get; set; } = new();
     }
 
     public class AiAllowedCharTypeDto
@@ -60,11 +70,22 @@ namespace sketch_tale.Application.DTOs
         public string NameVi { get; set; } = string.Empty;
     }
 
+    public class DetectedCharacterItemDto
+    {
+        public int CharacterIndex { get; set; }
+        public string? Label { get; set; }
+        public string? StandardizedPrompt { get; set; }
+        public List<string>? DetectedTags { get; set; }
+        public List<AiAllowedCharTypeDto> SuggestedCharTypes { get; set; } = new();
+    }
+
     public class AnalyzeDrawingResponse
     {
         public Guid DrawingId { get; set; }
         public string OriginalImageUrl { get; set; } = string.Empty;
         public bool IsRecognized { get; set; }
+        public int DetectedCharacterCount { get; set; }
+        public List<DetectedCharacterItemDto> DetectedCharacters { get; set; } = new();
         public List<AiAllowedCharTypeDto> SuggestedCharTypes { get; set; } = new();
         public List<string>? DetectedTags { get; set; }
         public string? StandardizedPrompt { get; set; }
@@ -85,6 +106,25 @@ namespace sketch_tale.Application.DTOs
         public bool IsRegenerate { get; set; }
     }
 
+    public class GenerateCharacterItemRequest
+    {
+        public int CharacterIndex { get; set; }
+
+        [JsonConverter(typeof(NullableGuidConverter))]
+        public Guid? CharTypeId { get; set; }
+
+        public string? StandardizedPrompt { get; set; }
+        public string? ChildAdditionalIdea { get; set; }
+        public List<string>? DetectedTags { get; set; }
+        public bool IsRegenerate { get; set; }
+    }
+
+    public class GenerateMultipleCharactersRequest
+    {
+        public Guid DrawingId { get; set; }
+        public List<GenerateCharacterItemRequest> Characters { get; set; } = new();
+    }
+
     public class GenerateCharacterResponse
     {
         public Guid AiCharacterGenerateId { get; set; }
@@ -97,5 +137,17 @@ namespace sketch_tale.Application.DTOs
         public string CharacterStatus { get; set; } = string.Empty;
         public int? RemainingParentCredits { get; set; }
         public int? RemainingDailyCharacterLimit { get; set; }
+    }
+
+    public class GenerateMultipleCharactersResponse
+    {
+        public Guid DrawingId { get; set; }
+        public int TotalRequested { get; set; }
+        public int TotalSucceeded { get; set; }
+        public int TotalFailed { get; set; }
+        public int? RemainingParentCredits { get; set; }
+        public int? RemainingDailyCharacterLimit { get; set; }
+        public List<GenerateCharacterResponse> Characters { get; set; } = new();
+        public List<string> Errors { get; set; } = new();
     }
 }

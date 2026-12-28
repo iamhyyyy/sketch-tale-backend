@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using sketch_tale.Application.DTOs;
 using sketch_tale.Application.Interfaces.Services;
@@ -9,6 +10,7 @@ using System.Threading.Tasks;
 namespace sketch_tale.API.Controllers
 {
     [Route("api/characters")]
+    [Authorize]
     [ApiController]
     public class CharacterController : ControllerBase
     {
@@ -23,6 +25,7 @@ namespace sketch_tale.API.Controllers
         /// Lấy toàn bộ danh sách nhân vật của một bé theo ChildId
         /// </summary>
         [HttpGet("child-profiles/{childId}")]
+        [Authorize(Roles = "child,Child,parent,Parent")]
         public async Task<IActionResult> GetAllCharacters(Guid childId)
         {
             try
@@ -36,7 +39,7 @@ namespace sketch_tale.API.Controllers
             }
             catch (UnauthorizedAccessException ex)
             {
-                return Unauthorized(new { message = ex.Message });
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
             }
             catch (ArgumentException ex)
             {
@@ -150,6 +153,7 @@ namespace sketch_tale.API.Controllers
         }
 
         [HttpPost("{id}/accept")]
+        [Authorize(Roles = "child,Child,parent,Parent")]
         public async Task<IActionResult> AcceptPreview(Guid id, [FromQuery] Guid childProfileId)
         {
             try
@@ -163,7 +167,11 @@ namespace sketch_tale.API.Controllers
             }
             catch (UnauthorizedAccessException ex)
             {
-                return Unauthorized(new { message = ex.Message });
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
             }
             catch (InvalidOperationException ex)
             {
@@ -176,6 +184,7 @@ namespace sketch_tale.API.Controllers
         }
 
         [HttpPost("{id}/cancel-preview")]
+        [Authorize(Roles = "child,Child,parent,Parent")]
         public async Task<IActionResult> CancelPreview(Guid id, [FromQuery] Guid childProfileId)
         {
             try
@@ -189,7 +198,11 @@ namespace sketch_tale.API.Controllers
             }
             catch (UnauthorizedAccessException ex)
             {
-                return Unauthorized(new { message = ex.Message });
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
             }
             catch (InvalidOperationException ex)
             {
@@ -205,6 +218,7 @@ namespace sketch_tale.API.Controllers
         /// Cập nhật tên nhân vật theo CharacterId
         /// </summary>
         [HttpPut("{characterId}/name")]
+        [Authorize(Roles = "child,Child,parent,Parent")]
         public async Task<IActionResult> UpdateNameCharacter(Guid characterId, [FromBody] UpdateCharacterNameDto dto)
         {
             try
@@ -218,7 +232,7 @@ namespace sketch_tale.API.Controllers
             }
             catch (UnauthorizedAccessException ex)
             {
-                return Unauthorized(new { message = ex.Message });
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
             }
             catch (ArgumentException ex)
             {

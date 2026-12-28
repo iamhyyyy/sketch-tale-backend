@@ -61,5 +61,21 @@ namespace sketch_tale.Infrastructure.Repositories
                .Include(c => c.AICharacterGenerate)
                .FirstOrDefaultAsync(c => c.Id == characterId);
         }
+
+        public async Task<bool> HasOtherNonHiddenCharactersInSameDrawingAsync(Guid characterId)
+        {
+            var drawingId = await _context.Characters
+                .Where(c => c.Id == characterId)
+                .Select(c => (Guid?)c.AICharacterGenerate.DrawingId)
+                .FirstOrDefaultAsync();
+
+            if (!drawingId.HasValue || drawingId.Value == Guid.Empty)
+                return false;
+
+            return await _context.Characters
+                .AnyAsync(c => c.Id != characterId
+                    && c.AICharacterGenerate.DrawingId == drawingId.Value
+                    && c.Status != CharacterStatus.Hidden);
+        }
     }
 }

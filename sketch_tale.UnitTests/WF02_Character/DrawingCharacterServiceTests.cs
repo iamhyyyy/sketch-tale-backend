@@ -302,7 +302,7 @@ namespace sketch_tale.UnitTests.WF02_Character
             _mockRestrictedKeywordRepo.Setup(r => r.GetAllAsync())
                 .ReturnsAsync(new List<RestrictedKeyword>
                 {
-                    new RestrictedKeyword { Id = Guid.NewGuid(), Keyword = "bạo lực" }
+                    new RestrictedKeyword { Id = Guid.NewGuid(), Keyword = "bạo lực", Status = CommonStatus.Active }
                 });
 
             var request = new GenerateCharacterRequest
@@ -357,6 +357,69 @@ namespace sketch_tale.UnitTests.WF02_Character
             Assert.Equal(2, child.RemainingCharacterLimit);
             _mockAiCharGenRepo.Verify(r => r.Update(It.Is<AICharacterGenerate>(g => g.AIGenStatus == AIGenStatus.Failed)), Times.Once);
             _mockGenericCharRepo.Verify(r => r.AddAsync(It.IsAny<Character>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task TC_F01_05_AnalyzeAsync_ByDifferentUser_ThrowsUnauthorizedAccessException()
+        {
+            // Arrange: Tài khoản khác (không phải bé, cũng không phải phụ huynh của bé) gọi API
+            var childId = Guid.NewGuid();
+            var parentId = Guid.NewGuid();
+            var strangerUserId = Guid.NewGuid();
+
+            _mockCurrentUser.Setup(u => u.UserId).Returns(strangerUserId.ToString());
+            _mockChildRepo.Setup(r => r.GetByIdAsync(childId))
+                .ReturnsAsync(new ChildProfile { Id = childId, ParentProfileId = parentId, RemainingCharacterLimit = 2 });
+
+            var request = new AnalyzeDrawingRequest
+            {
+                ChildProfileId = childId,
+                DrawingType = DrawingType.Uploaded,
+                File = CreateFakeImageFile()
+            };
+
+            // Act & Assert
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.AnalyzeAsync(request));
+            _mockCloudinary.Verify(c => c.UploadImageAsync(It.IsAny<IFormFile>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task TC_F01_06_AnalyzeAsync_ByParentWithoutChildProfileId_ThrowsArgumentException()
+        {
+            // Arrange: Phụ huynh đăng nhập nhưng quên chọn ChildProfileId (Guid.Empty) -> trả 400 nhắc chọn bé
+            _mockCurrentUser.Setup(u => u.IsInRole("parent")).Returns(true);
+            _mockCurrentUser.Setup(u => u.UserId).Returns(Guid.NewGuid().ToString());
+
+            var request = new AnalyzeDrawingRequest
+            {
+                ChildProfileId = Guid.Empty,
+                DrawingType = DrawingType.Uploaded,
+                File = CreateFakeImageFile()
+            };
+
+            // Act & Assert
+            var ex = await Assert.ThrowsAsync<ArgumentException>(() => _service.AnalyzeAsync(request));
+            Assert.Contains("ChildProfileId", ex.Message);
+        }
+
+        [Fact]
+        public async Task TC_F02_04_GenerateMultipleAsync_MoreThanFiveCharacters_ThrowsArgumentException()
+        {
+            // Arrange: Gửi 6 nhân vật vượt ngưỡng tối đa 5 nhân vật/lần
+            var request = new GenerateMultipleCharactersRequest
+            {
+                DrawingId = Guid.NewGuid(),
+                Characters = Enumerable.Range(1, 6).Select(i => new GenerateCharacterItemRequest
+                {
+                    CharacterIndex = i,
+                    CharTypeId = Guid.NewGuid()
+                }).ToList()
+            };
+
+            // Act & Assert
+            var ex = await Assert.ThrowsAsync<ArgumentException>(() => _service.GenerateMultipleAsync(request));
+            Assert.Contains("tối đa 5", ex.Message);
+            _mockAiService.Verify(ai => ai.GenerateImageAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
     }
 }

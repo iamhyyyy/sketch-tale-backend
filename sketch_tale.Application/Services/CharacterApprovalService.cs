@@ -117,20 +117,7 @@ namespace sketch_tale.Application.Services
 
         public async Task<bool> AcceptCharacterPreviewAsync(Guid characterId, Guid childProfileId)
         {
-            if (childProfileId == Guid.Empty && Guid.TryParse(_currentUserService.UserId, out var currentUserId))
-            {
-                childProfileId = currentUserId;
-            }
-
-            var character = await _unitOfWork.CharacterRepository.GetByIdAsync(characterId);
-            if (character == null)
-                throw new KeyNotFoundException("Không tìm thấy nhân vật.");
-
-            if (character.ChildProfileId != childProfileId)
-                throw new UnauthorizedAccessException("Nhân vật không thuộc về bé này.");
-
-            if (character.Status != CharacterStatus.Preview)
-                throw new InvalidOperationException($"Nhân vật đang ở trạng thái '{character.Status}', chỉ có thể chấp nhận khi ở trạng thái Preview.");
+            var character = await ValidatePreviewAccessAsync(characterId, childProfileId);
 
             character.Status = CharacterStatus.Pending;
             _unitOfWork.CharacterRepository.Update(character);
@@ -141,34 +128,67 @@ namespace sketch_tale.Application.Services
 
         public async Task<bool> CancelCharacterPreviewAsync(Guid characterId, Guid childProfileId)
         {
-            if (childProfileId == Guid.Empty && Guid.TryParse(_currentUserService.UserId, out var currentUserId))
+            var character = await ValidatePreviewAccessAsync(characterId, childProfileId);
+
+            character.Status = CharacterStatus.Hidden;
+            _unitOfWork.CharacterRepository.Update(character);
+
+            // Chỉ hoàn 1 lượt tạo trong ngày khi tất cả nhân vật cùng bức vẽ đều đã bị hủy (không còn con nào ở Preview/Pending/Approved/Rejected)
+            var hasOtherCharactersInDrawing = await _unitOfWork.CharacterRepository
+                .HasOtherNonHiddenCharactersInSameDrawingAsync(characterId);
+
+            if (!hasOtherCharactersInDrawing)
             {
-                childProfileId = currentUserId;
+                var child = await _unitOfWork.ChildProfileRepository.GetByIdAsync(character.ChildProfileId);
+                if (child != null && child.RemainingCharacterLimit < child.DailyCharacterLimit)
+                {
+                    child.RemainingCharacterLimit = Math.Min(
+                        child.DailyCharacterLimit,
+                        child.RemainingCharacterLimit + 1);
+                    _unitOfWork.ChildProfileRepository.Update(child);
+                }
+            }
+
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
+        private async Task<Domain.Entities.Character> ValidatePreviewAccessAsync(Guid characterId, Guid childProfileId)
+        {
+            if (childProfileId == Guid.Empty)
+            {
+                if (_currentUserService.IsInRole("parent"))
+                {
+                    throw new ArgumentException("Phụ huynh vui lòng chọn hồ sơ bé (ChildProfileId).");
+                }
+
+                if (Guid.TryParse(_currentUserService.UserId, out var currentUserId))
+                {
+                    childProfileId = currentUserId;
+                }
             }
 
             var character = await _unitOfWork.CharacterRepository.GetByIdAsync(characterId);
             if (character == null)
                 throw new KeyNotFoundException("Không tìm thấy nhân vật.");
 
-            if (character.ChildProfileId != childProfileId)
+            if (childProfileId != Guid.Empty && character.ChildProfileId != childProfileId)
                 throw new UnauthorizedAccessException("Nhân vật không thuộc về bé này.");
 
-            if (character.Status != CharacterStatus.Preview)
-                throw new InvalidOperationException($"Nhân vật đang ở trạng thái '{character.Status}', chỉ có thể hủy khi ở trạng thái Preview.");
-
-            character.Status = CharacterStatus.Hidden;
-            _unitOfWork.CharacterRepository.Update(character);
-
-            // Hoàn lại 1 lượt tạo trong ngày cho bé
-            var child = await _unitOfWork.ChildProfileRepository.GetByIdAsync(childProfileId);
-            if (child != null)
+            if (Guid.TryParse(_currentUserService.UserId, out var loggedInUserId)
+                && loggedInUserId != character.ChildProfileId)
             {
-                child.RemainingCharacterLimit += 1;
-                _unitOfWork.ChildProfileRepository.Update(child);
+                var ownerChild = await _unitOfWork.ChildProfileRepository.GetByIdAsync(character.ChildProfileId);
+                if (ownerChild == null || ownerChild.ParentProfileId != loggedInUserId)
+                {
+                    throw new UnauthorizedAccessException("Bạn không có quyền thao tác trên nhân vật của bé khác.");
+                }
             }
 
-            await _unitOfWork.CompleteAsync();
-            return true;
+            if (character.Status != CharacterStatus.Preview)
+                throw new InvalidOperationException($"Nhân vật đang ở trạng thái '{character.Status}', chỉ có thể thao tác khi ở trạng thái Preview.");
+
+            return character;
         }
 
         public async Task<CharacterApprovalDto> UpdateCharacterNameAsync(Guid characterId, UpdateCharacterNameDto dto)

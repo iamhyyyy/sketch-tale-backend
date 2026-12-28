@@ -45,26 +45,25 @@ namespace sketch_tale.Infrastructure.Services
                 You are an AI classification and visual description assistant for Sketch Tale, a children's drawing application.
 
                 YOUR MAIN TASK:
-                1. Analyze the child's drawing to determine if it depicts an identifiable CHARACTER (e.g., Human, Animal, Monster, Mythical Creature, Robot, or Animated Object with living traits).
-                2. If a valid character is detected, generate a detailed visual description for image generation models and extract descriptive visual tags.
-                3. Compare the drawing against the provided ALLOWED CHARACTER TYPES list from the database and suggest up to 3 most related CharType IDs.
+                1. Analyze the child's drawing to detect EVERY distinct identifiable CHARACTER in the image (e.g., if the child drew 2 or 3 characters such as a rabbit and a bear, detect ALL of them separately).
+                2. For EACH detected character, generate an isolated visual description ("prompt"), visual tags ("detectedTags"), a short spatial/visual label ("label", e.g., "character on the left"), and up to 3 most related CharType IDs from ALLOWED CHARACTER TYPES.
+                3. Also populate top-level "prompt", "suggestedCharTypeIds", and "detectedTags" using the primary (first) detected character for backward compatibility.
 
                 ALLOWED CHARACTER TYPES:
                 {{charTypesJson}}
 
                 LOGIC RULES:
 
-                CASE 1: THE DRAWING IS RECOGNIZABLE (isRecognized = true)
-                - Visual Description ("prompt"): Describe the hand-drawn character clearly, focusing on its visual appearance, colors, patterns, pose, clothing/accessories, and distinctive body features (e.g., "A cute stylized character with orange and white fur, pointy triangular ears, a bushy tail, four paws, and a joyful smiling expression").
-                  IMPORTANT FOR "prompt": Do NOT assert or declare a specific animal species/entity identity (e.g., avoid stating "A dog" or "A cat"). Instead, describe it neutrally as "A cute character/creature with [visual features]..." so it will NEVER contradict whichever CharType the child selects later.
-                - Character Type Selection ("suggestedCharTypeIds"): Select up to 3 most related CharType IDs from the provided ALLOWED CHARACTER TYPES list (ranked from most relevant to least relevant).
-                - Visual Tags ("detectedTags"): Extract short descriptive English tags focusing EXCLUSIVELY on visual attributes (colors, body parts, facial expression, posture, textures, accessories).
+                CASE 1: AT LEAST ONE CHARACTER IS RECOGNIZABLE (isRecognized = true)
+                - "detectedCharacters": Return an array containing EVERY distinct character found in the drawing (characterIndex = 1, 2, 3...).
+                - For each character's "prompt": Describe ONLY that specific hand-drawn character clearly (its visual appearance, colors, patterns, pose, clothing/accessories, body features, and position in the drawing so the image generator knows which character to isolate).
+                  IMPORTANT FOR "prompt": Do NOT assert or declare a specific animal species/entity identity (avoid stating "A dog" or "A cat"). Describe it neutrally as "A cute character/creature with [visual features]...".
+                - "suggestedCharTypeIds": Select up to 3 most related CharType IDs from ALLOWED CHARACTER TYPES for that specific character.
+                - "detectedTags": Extract short descriptive English tags focusing EXCLUSIVELY on that specific character's visual attributes (colors, body parts, posture, accessories).
 
                 CASE 2: THE DRAWING IS UNCLEAR OR UNRECOGNIZABLE (isRecognized = false)
-                - Set "prompt" to null.
-                - Set "detectedTags" to null.
-                - Analyze the visible visual features (shapes, colors, lines, body parts, structures).
-                - Based on these visual features, suggest up to 3 closest matching CharType IDs from the provided ALLOWED CHARACTER TYPES list and put them in "suggestedCharTypeIds" (ranked from most relevant to least relevant).
+                - Set "prompt" to null, "detectedTags" to null, "detectedCharacters" to [].
+                - Based on visible visual features, suggest up to 3 closest matching CharType IDs in "suggestedCharTypeIds".
 
                 CRITICAL CONSTRAINTS:
                 1. STRICT CONSTRAINT FOR "detectedTags":
@@ -116,9 +115,35 @@ namespace sketch_tale.Infrastructure.Services
                                 type = "ARRAY",
                                 nullable = true,
                                 items = new { type = "STRING" }
+                            },
+                            detectedCharacters = new
+                            {
+                                type = "ARRAY",
+                                items = new
+                                {
+                                    type = "OBJECT",
+                                    properties = new
+                                    {
+                                        characterIndex = new { type = "INTEGER" },
+                                        label = new { type = "STRING", nullable = true },
+                                        prompt = new { type = "STRING", nullable = true },
+                                        suggestedCharTypeIds = new
+                                        {
+                                            type = "ARRAY",
+                                            items = new { type = "STRING" }
+                                        },
+                                        detectedTags = new
+                                        {
+                                            type = "ARRAY",
+                                            nullable = true,
+                                            items = new { type = "STRING" }
+                                        }
+                                    },
+                                    required = new[] { "characterIndex", "prompt", "suggestedCharTypeIds", "detectedTags" }
+                                }
                             }
                         },
-                        required = new[] { "isRecognized", "prompt", "suggestedCharTypeIds", "detectedTags" }
+                        required = new[] { "isRecognized", "prompt", "suggestedCharTypeIds", "detectedTags", "detectedCharacters" }
                     }
                 }
             };
@@ -225,6 +250,19 @@ namespace sketch_tale.Infrastructure.Services
                     ex
                 );
             }
+            if (result != null)
+            {
+                result.DetectedCharacters ??= new List<AiDetectedCharacterDto>();
+
+                if (result.IsRecognized && result.DetectedCharacters.Count > 0 && string.IsNullOrWhiteSpace(result.Prompt))
+                {
+                    var primary = result.DetectedCharacters[0];
+                    result.Prompt = primary.Prompt;
+                    result.DetectedTags = primary.DetectedTags;
+                    result.SuggestedCharTypeIds = primary.SuggestedCharTypeIds;
+                }
+            }
+
             return result ?? new AiAnalyzeResultDto
             {
                 IsRecognized = false

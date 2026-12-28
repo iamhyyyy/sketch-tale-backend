@@ -168,9 +168,10 @@ namespace sketch_tale.UnitTests.WF02_Character
             var childId = Guid.NewGuid();
 
             var character = new Character { Id = characterId, ChildProfileId = childId, Status = CharacterStatus.Preview };
-            var child = new ChildProfile { Id = childId, RemainingCharacterLimit = 1 };
+            var child = new ChildProfile { Id = childId, DailyCharacterLimit = 2, RemainingCharacterLimit = 1 };
 
             _mockCharacterRepo.Setup(r => r.GetByIdAsync(characterId)).ReturnsAsync(character);
+            _mockCharacterRepo.Setup(r => r.HasOtherNonHiddenCharactersInSameDrawingAsync(characterId)).ReturnsAsync(false);
             _mockChildRepo.Setup(r => r.GetByIdAsync(childId)).ReturnsAsync(child);
 
             // Act
@@ -179,8 +180,32 @@ namespace sketch_tale.UnitTests.WF02_Character
             // Assert
             Assert.True(result);
             Assert.Equal(CharacterStatus.Hidden, character.Status);
-            Assert.Equal(2, child.RemainingCharacterLimit); // 1 + 1 = 2
+            Assert.Equal(2, child.RemainingCharacterLimit); // 1 + 1 = 2 (<= DailyCharacterLimit)
             _mockChildRepo.Verify(r => r.Update(child), Times.Once);
+        }
+
+        [Fact]
+        public async Task TC_ST_CHAR_05_CancelCharacterPreviewAsync_WhenOtherCharactersExistInSameDrawing_DoesNotRefundLimit()
+        {
+            // Arrange (Tranh nhiều nhân vật: còn con khác chưa hủy cùng DrawingId -> không hoàn lượt ngày)
+            var characterId = Guid.NewGuid();
+            var childId = Guid.NewGuid();
+
+            var character = new Character { Id = characterId, ChildProfileId = childId, Status = CharacterStatus.Preview };
+            var child = new ChildProfile { Id = childId, DailyCharacterLimit = 1, RemainingCharacterLimit = 0 };
+
+            _mockCharacterRepo.Setup(r => r.GetByIdAsync(characterId)).ReturnsAsync(character);
+            _mockCharacterRepo.Setup(r => r.HasOtherNonHiddenCharactersInSameDrawingAsync(characterId)).ReturnsAsync(true);
+            _mockChildRepo.Setup(r => r.GetByIdAsync(childId)).ReturnsAsync(child);
+
+            // Act
+            var result = await _service.CancelCharacterPreviewAsync(characterId, childId);
+
+            // Assert
+            Assert.True(result);
+            Assert.Equal(CharacterStatus.Hidden, character.Status);
+            Assert.Equal(0, child.RemainingCharacterLimit);
+            _mockChildRepo.Verify(r => r.Update(It.IsAny<ChildProfile>()), Times.Never);
         }
 
         [Fact]
@@ -197,6 +222,30 @@ namespace sketch_tale.UnitTests.WF02_Character
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 _service.AcceptCharacterPreviewAsync(characterId, childId));
             Assert.Equal(CharacterStatus.Approved, character.Status);
+        }
+
+        [Fact]
+        public async Task TC_ST_CHAR_06_AcceptAndCancelPreview_ByStrangerEvenWithVictimChildId_ThrowsUnauthorizedAccessException()
+        {
+            // Arrange (AUTH-5: người lạ truyền ?childProfileId=childId của bé khác vẫn bị chặn theo JWT UserId)
+            var characterId = Guid.NewGuid();
+            var victimChildId = Guid.NewGuid();
+            var ownerParentId = Guid.NewGuid();
+            var strangerUserId = Guid.NewGuid();
+
+            var character = new Character { Id = characterId, ChildProfileId = victimChildId, Status = CharacterStatus.Preview };
+            var victimChild = new ChildProfile { Id = victimChildId, ParentProfileId = ownerParentId };
+
+            _mockCurrentUser.Setup(u => u.UserId).Returns(strangerUserId.ToString());
+            _mockCharacterRepo.Setup(r => r.GetByIdAsync(characterId)).ReturnsAsync(character);
+            _mockChildRepo.Setup(r => r.GetByIdAsync(victimChildId)).ReturnsAsync(victimChild);
+
+            // Act & Assert
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                _service.AcceptCharacterPreviewAsync(characterId, victimChildId));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                _service.CancelCharacterPreviewAsync(characterId, victimChildId));
+            Assert.Equal(CharacterStatus.Preview, character.Status);
         }
     }
 }

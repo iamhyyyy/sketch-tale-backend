@@ -1,4 +1,4 @@
-﻿using sketch_tale.Application.DTOs;
+using sketch_tale.Application.DTOs;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,5 +12,7 @@ namespace sketch_tale.Application.Interfaces.Services
         Task<AnalyzeDrawingResponse> AnalyzeAsync(AnalyzeDrawingRequest request);
 
         Task<GenerateCharacterResponse> GenerateAsync(GenerateCharacterRequest request);
+
+        Task<GenerateMultipleCharactersResponse> GenerateMultipleAsync(GenerateMultipleCharactersRequest request);
     }
 }

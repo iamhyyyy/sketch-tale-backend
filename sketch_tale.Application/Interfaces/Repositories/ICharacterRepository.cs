@@ -11,5 +11,6 @@ namespace sketch_tale.Application.Interfaces.Repositories
         Task<Character?> GetCharacterWithDetailsAsync(Guid characterId);
         Task<List<Character>> GetCharactersByChildIdAsync(Guid childProfileId);
         Task<Character?> GetByIdIncludeCharType(Guid characterId);
+        Task<bool> HasOtherNonHiddenCharactersInSameDrawingAsync(Guid characterId);
     }
 }
