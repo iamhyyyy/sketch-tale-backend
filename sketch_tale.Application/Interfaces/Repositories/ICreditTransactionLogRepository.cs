@@ -11,5 +11,6 @@ namespace sketch_tale.Application.Interfaces.Repositories
     {
         Task<List<CreditTransactionLog>> GetByUserIdAsync(Guid userId);
         Task<List<CreditTransactionLog>> GetByParentIdAsync(Guid parentId);
+        Task<bool> HasCustomStoryChargeAsync(Guid parentProfileId, Guid storyCustomId);
     }
 }

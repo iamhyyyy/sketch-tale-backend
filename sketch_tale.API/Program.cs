@@ -64,6 +64,13 @@ public class Program
         builder.Services.AddScoped<IReadingLogRepository, ReadingLogRepository>();
         builder.Services.AddScoped<IAICharacterGenerateRepository, AICharacterGenerateRepository>();
         builder.Services.AddScoped<IAdminDashboardRepository, AdminDashboardRepository>();
+        builder.Services.AddScoped<IStoryCustomRepository, StoryCustomRepository>();
+        builder.Services.AddScoped<IStoryRoleCustomRepository, StoryRoleCustomRepository>();
+        builder.Services.AddScoped<IStoryPageCustomRepository, StoryPageCustomRepository>();
+        builder.Services.AddScoped<ICharacterSlotCustomRepository, CharacterSlotCustomRepository>();
+        builder.Services.AddScoped<IStoryPageChoiceCustomRepository, StoryPageChoiceCustomRepository>();
+        builder.Services.AddScoped<IVocabularyCustomRepository, VocabularyCustomRepository>();
+        builder.Services.AddScoped<IStoryQuizCustomRepository, StoryQuizCustomRepository>();
 
 
         // Đăng ký HttpClient cho GeminiAiCharacterService để gọi API Google
@@ -128,6 +135,13 @@ public class Program
         builder.Services.AddScoped<IChildDailyUsageLogService, ChildDailyUsageLogService>();
         builder.Services.AddScoped<IReadingLogService, ReadingLogService>();
         builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+        builder.Services.AddScoped<IStoryCustomService, StoryCustomService>();
+        builder.Services.AddScoped<IStoryRoleCustomService, StoryRoleCustomService>();
+        builder.Services.AddScoped<IStoryPageCustomService, StoryPageCustomService>();
+        builder.Services.AddScoped<ICharacterSlotCustomService, CharacterSlotCustomService>();
+        builder.Services.AddScoped<IStoryPageChoiceCustomService, StoryPageChoiceCustomService>();
+        builder.Services.AddScoped<IVocabularyCustomService, VocabularyCustomService>();
+        builder.Services.AddScoped<IStoryQuizCustomService, StoryQuizCustomService>();
 
         // Cloudinary image upload service
         builder.Services.AddScoped<ICloudinaryService, CloudinaryService>();

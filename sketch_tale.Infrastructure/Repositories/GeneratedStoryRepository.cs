@@ -35,8 +35,11 @@ namespace sketch_tale.Infrastructure.Repositories
         {
             return await _context.GeneratedStories
                 .Include(g => g.StoryTemplate)
+                .Include(g => g.StoryCustom)
                 .Include(g => g.UserStoryCharacterMappings)
                     .ThenInclude(m => m.StoryRoleTemplate)
+                .Include(g => g.UserStoryCharacterMappings)
+                    .ThenInclude(m => m.StoryRoleCustom)
                 .FirstOrDefaultAsync(g => g.Id == id);
         }
 
