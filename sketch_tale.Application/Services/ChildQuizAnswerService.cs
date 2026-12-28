@@ -106,13 +106,10 @@ public class ChildQuizAnswerService : IChildQuizAnswerService
         await _unitOfWork.CompleteAsync();
 
         // Tính toán tiến độ làm bài quiz sau khi nộp câu này
-        int totalQuestions = 0;
-        var generatedStory = await _unitOfWork.Repository<GeneratedStory>().GetByIdAsync(readingLog.GeneratedStoryId);
-        if (generatedStory != null)
-        {
-            var quizzes = await _unitOfWork.StoryQuizTemplateRepository.GetQuizzesByStoryIdAsync(generatedStory.StoryId);
-            totalQuestions = quizzes.Count();
-        }
+        int totalQuestions = await ResolveTotalQuestionsAsync(
+            readingLog.GeneratedStoryId,
+            dto.VisitedPageIds,
+            dto.TotalQuestions);
 
         var allAnswers = await _unitOfWork.ChildQuizAnswerRepository.GetAnswersByReadingLogIdAsync(dto.ReadingLogId);
         int totalAnswered = allAnswers.Count();
@@ -156,7 +153,79 @@ public class ChildQuizAnswerService : IChildQuizAnswerService
         return response;
     }
 
-    public async Task<ReadingLogQuizSummaryDto> GetQuizAnswersByReadingLogIdAsync(Guid readingLogId)
+    public async Task<ReadingQuizSetDto> GenerateQuizByVisitedPagesAsync(Guid readingLogId, GenerateReadingQuizRequestDto dto)
+    {
+        var readingLog = await _unitOfWork.ReadingLogRepository.GetByIdAsync(readingLogId);
+        if (readingLog == null)
+        {
+            throw new KeyNotFoundException($"Phiên đọc truyện với Id {readingLogId} không tồn tại.");
+        }
+
+        if (Guid.TryParse(_currentUserService.UserId, out var loggedInUserId))
+        {
+            var currentChild = await _unitOfWork.ChildProfileRepository.GetByUserIdAsync(loggedInUserId);
+            if (currentChild != null && readingLog.ChildProfileId != currentChild.Id)
+            {
+                throw new UnauthorizedAccessException("Bé chỉ có thể tạo bài kiểm tra cho phiên đọc truyện của chính mình!");
+            }
+        }
+
+        var distinctPageIds = (dto?.VisitedPageIds ?? new List<Guid>())
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+
+        if (distinctPageIds.Count == 0)
+        {
+            throw new ArgumentException("Danh sách trang đã đọc (VisitedPageIds) không được để trống.");
+        }
+
+        var generatedStory = await _unitOfWork.Repository<GeneratedStory>().GetByIdAsync(readingLog.GeneratedStoryId);
+        var storyId = generatedStory != null ? ResolveStoryId(generatedStory) : Guid.Empty;
+
+        var questions = new List<ReadingQuizQuestionDto>();
+
+        foreach (var pageId in distinctPageIds)
+        {
+            var page = await _unitOfWork.StoryPageTemplateRepository.GetByIdAsync(pageId);
+            if (page == null || page.Status == CommonStatus.Inactive)
+            {
+                continue;
+            }
+
+            if (storyId != Guid.Empty && page.StoryTemplateId != storyId)
+            {
+                continue;
+            }
+
+            var pageQuizzes = await _unitOfWork.StoryQuizTemplateRepository.GetQuizzesByPageIdAsync(pageId);
+            foreach (var quiz in pageQuizzes.Where(q => q.Status == CommonStatus.Active))
+            {
+                questions.Add(new ReadingQuizQuestionDto
+                {
+                    StoryQuizTemplateId = quiz.Id,
+                    StoryPageTemplateId = quiz.StoryPageTemplateId,
+                    PageNumber = page.PageNumber,
+                    QuestionText = quiz.QuestionText,
+                    QuestionAudioUrl = quiz.QuestionAudioUrl,
+                    QuestionPicUrl = quiz.QuestionPicUrl,
+                    Options = ParseOptions(quiz.OptionsJson),
+                    CorrectOptionIndex = quiz.CorrectOptionIndex
+                });
+            }
+        }
+
+        return new ReadingQuizSetDto
+        {
+            ReadingLogId = readingLog.Id,
+            GeneratedStoryId = readingLog.GeneratedStoryId,
+            VisitedPagesCount = distinctPageIds.Count,
+            TotalQuestions = questions.Count,
+            Questions = questions
+        };
+    }
+
+    public async Task<ReadingLogQuizSummaryDto> GetQuizAnswersByReadingLogIdAsync(Guid readingLogId, List<Guid>? visitedPageIds = null)
     {
         var readingLog = await _unitOfWork.ReadingLogRepository.GetByIdAsync(readingLogId);
         if (readingLog == null)
@@ -179,7 +248,8 @@ public class ChildQuizAnswerService : IChildQuizAnswerService
             readingLogId,
             readingLog.ChildProfileId,
             readingLog.GeneratedStoryId,
-            answers.ToList());
+            answers.ToList(),
+            visitedPageIds);
     }
 
     public async Task<IEnumerable<ReadingLogQuizSummaryDto>> GetQuizAnswersByChildIdAsync(Guid childProfileId)
@@ -272,15 +342,10 @@ public class ChildQuizAnswerService : IChildQuizAnswerService
         Guid readingLogId,
         Guid childProfileId,
         Guid generatedStoryId,
-        List<ChildQuizAnswer> answers)
+        List<ChildQuizAnswer> answers,
+        List<Guid>? visitedPageIds = null)
     {
-        int totalQuestions = 0;
-        var generatedStory = await _unitOfWork.Repository<GeneratedStory>().GetByIdAsync(generatedStoryId);
-        if (generatedStory != null)
-        {
-            var quizzes = await _unitOfWork.StoryQuizTemplateRepository.GetQuizzesByStoryIdAsync(generatedStory.StoryId);
-            totalQuestions = quizzes.Count();
-        }
+        int totalQuestions = await ResolveTotalQuestionsAsync(generatedStoryId, visitedPageIds, null);
 
         if (totalQuestions == 0)
             totalQuestions = answers.Count;
@@ -308,17 +373,7 @@ public class ChildQuizAnswerService : IChildQuizAnswerService
                 dto.QuestionPicUrl = a.StoryQuizTemplate.QuestionPicUrl;
                 dto.CorrectOptionIndex = a.StoryQuizTemplate.CorrectOptionIndex;
 
-                if (!string.IsNullOrWhiteSpace(a.StoryQuizTemplate.OptionsJson))
-                {
-                    try
-                    {
-                        dto.Options = JsonSerializer.Deserialize<List<string>>(a.StoryQuizTemplate.OptionsJson) ?? new List<string>();
-                    }
-                    catch
-                    {
-                        dto.Options = new List<string>();
-                    }
-                }
+                dto.Options = ParseOptions(a.StoryQuizTemplate.OptionsJson);
             }
             return dto;
         }).ToList();
@@ -336,5 +391,81 @@ public class ChildQuizAnswerService : IChildQuizAnswerService
             Stars = stars,
             Answers = answersDto
         };
+    }
+
+    private async Task<int> ResolveTotalQuestionsAsync(
+        Guid generatedStoryId,
+        List<Guid>? visitedPageIds,
+        int? explicitTotalQuestions)
+    {
+        var distinctPageIds = (visitedPageIds ?? new List<Guid>())
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+
+        if (distinctPageIds.Count > 0)
+        {
+            int count = 0;
+            foreach (var pageId in distinctPageIds)
+            {
+                var pageQuizzes = await _unitOfWork.StoryQuizTemplateRepository.GetQuizzesByPageIdAsync(pageId);
+                count += pageQuizzes.Count(q => q.Status == CommonStatus.Active);
+            }
+
+            if (count > 0)
+            {
+                return count;
+            }
+        }
+
+        if (explicitTotalQuestions.HasValue && explicitTotalQuestions.Value > 0)
+        {
+            return explicitTotalQuestions.Value;
+        }
+
+        var generatedStory = await _unitOfWork.Repository<GeneratedStory>().GetByIdAsync(generatedStoryId);
+        if (generatedStory != null)
+        {
+            var storyId = ResolveStoryId(generatedStory);
+            if (storyId != Guid.Empty)
+            {
+                var quizzes = await _unitOfWork.StoryQuizTemplateRepository.GetQuizzesByStoryIdAsync(storyId);
+                return quizzes.Count();
+            }
+        }
+
+        return 0;
+    }
+
+    private static Guid ResolveStoryId(GeneratedStory generatedStory)
+    {
+        if (generatedStory.SourceType == StorySourceType.Template && generatedStory.StoryTemplateId.HasValue)
+        {
+            return generatedStory.StoryTemplateId.Value;
+        }
+
+        if (generatedStory.SourceType == StorySourceType.Custom && generatedStory.StoryCustomId.HasValue)
+        {
+            return generatedStory.StoryCustomId.Value;
+        }
+
+        return generatedStory.StoryTemplateId ?? generatedStory.StoryCustomId ?? Guid.Empty;
+    }
+
+    private static List<string> ParseOptions(string? optionsJson)
+    {
+        if (string.IsNullOrWhiteSpace(optionsJson))
+        {
+            return new List<string>();
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(optionsJson) ?? new List<string>();
+        }
+        catch
+        {
+            return new List<string>();
+        }
     }
 }

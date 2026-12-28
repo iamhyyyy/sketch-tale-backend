@@ -120,17 +120,22 @@ public class ChildVocabularyProgressController : ControllerBase
     }
 
     /// <summary>
-    /// Lấy danh sách toàn bộ từ vựng trong một cuốn truyện mẫu kèm trạng thái đã học hay chưa của bé.
+    /// Lấy danh sách từ vựng trong một cuốn truyện mẫu kèm trạng thái đã học hay chưa của bé
+    /// (nếu truyền visitedPageIds sẽ chỉ trả về các trang thuộc nhánh bé đã đi).
     /// </summary>
     [HttpGet("child-profiles/{childProfileId}/stories/{storyTemplateId}")]
     [Authorize(Roles = "parent,Parent,child,Child")]
     public async Task<ActionResult<IEnumerable<ChildVocabularyProgressDto>>> GetProgressByChildAndStory(
         Guid childProfileId,
-        Guid storyTemplateId)
+        Guid storyTemplateId,
+        [FromQuery] List<Guid>? visitedPageIds = null)
     {
         try
         {
-            var result = await _childVocabularyProgressService.GetProgressByChildAndStoryAsync(childProfileId, storyTemplateId);
+            var result = await _childVocabularyProgressService.GetProgressByChildAndStoryAsync(
+                childProfileId,
+                storyTemplateId,
+                visitedPageIds);
             return Ok(result);
         }
         catch (UnauthorizedAccessException ex)
@@ -164,6 +169,34 @@ public class ChildVocabularyProgressController : ControllerBase
         catch (KeyNotFoundException ex)
         {
             return NotFound(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Tổng hợp danh sách từ vựng theo các trang truyện mà bé đã chọn/đi qua trong nhánh đọc.
+    /// </summary>
+    [HttpPost("child-profiles/{childProfileId}/by-visited-pages")]
+    [Authorize(Roles = "parent,Parent,child,Child")]
+    public async Task<ActionResult<IEnumerable<ChildVocabularyProgressDto>>> GetProgressByChildAndVisitedPages(
+        Guid childProfileId,
+        [FromBody] GenerateReadingVocabRequestDto dto)
+    {
+        try
+        {
+            var result = await _childVocabularyProgressService.GetProgressByChildAndVisitedPagesAsync(childProfileId, dto);
+            return Ok(result);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
     }
 

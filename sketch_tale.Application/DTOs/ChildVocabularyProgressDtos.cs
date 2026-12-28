@@ -64,3 +64,11 @@ public class ChildVocabularySummaryDto
 
     public List<ChildVocabularyProgressDto> Vocabularies { get; set; } = new();
 }
+
+/// <summary>
+/// Request tổng hợp từ vựng theo danh sách các trang truyện mà bé đã chọn/đi qua.
+/// </summary>
+public class GenerateReadingVocabRequestDto
+{
+    public List<Guid> VisitedPageIds { get; set; } = new();
+}

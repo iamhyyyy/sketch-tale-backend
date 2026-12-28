@@ -63,7 +63,9 @@ public class ReadingLogService : IReadingLogService
             Id = Guid.NewGuid(),
             ChildProfileId = childProfileId,
             GeneratedStoryId = generatedStory.Id,
+            StoryPageChoiceTemplateId = dto.StoryPageChoiceTemplateId ?? Guid.Empty,
             IsCompleted = false,
+            DecisionTimeSeconds = 0,
             ReadDurationSeconds = 0,
             CreatedAt = DateTime.UtcNow.AddHours(7)
         };
@@ -101,19 +103,33 @@ public class ReadingLogService : IReadingLogService
             throw new ArgumentException("Thời gian đọc không hợp lệ.");
         }
 
+        if (dto.DecisionTimeSeconds.HasValue && dto.DecisionTimeSeconds.Value < 0)
+        {
+            throw new ArgumentException("Thời gian ra quyết định không hợp lệ.");
+        }
+
         var generatedStory = await _unitOfWork.ReadingLogRepository.GetGeneratedStoryWithTemplateAsync(readingLog.GeneratedStoryId);
         if (generatedStory != null)
         {
-            if (generatedStory.StoryTemplate != null &&
-                generatedStory.StoryTemplate.TotalPageNumbers > 0 &&
-                dto.CurrentPage > generatedStory.StoryTemplate.TotalPageNumbers)
+            var totalPages = ResolveTotalPages(generatedStory);
+            if (totalPages > 0 && dto.CurrentPage > totalPages)
             {
-                throw new ArgumentException($"Trang hiện tại ({dto.CurrentPage}) vượt quá tổng số trang của truyện ({generatedStory.StoryTemplate.TotalPageNumbers}).");
+                throw new ArgumentException($"Trang hiện tại ({dto.CurrentPage}) vượt quá tổng số trang của truyện ({totalPages}).");
             }
 
             generatedStory.LastPageRead = dto.CurrentPage;
             generatedStory.UpdatedAt = DateTime.UtcNow.AddHours(7);
             _unitOfWork.Repository<GeneratedStory>().Update(generatedStory);
+        }
+
+        if (dto.StoryPageChoiceTemplateId.HasValue && dto.StoryPageChoiceTemplateId.Value != Guid.Empty)
+        {
+            readingLog.StoryPageChoiceTemplateId = dto.StoryPageChoiceTemplateId.Value;
+        }
+
+        if (dto.DecisionTimeSeconds.HasValue && dto.DecisionTimeSeconds.Value > 0)
+        {
+            readingLog.DecisionTimeSeconds += dto.DecisionTimeSeconds.Value;
         }
 
         readingLog.ReadDurationSeconds += dto.ReadDurationSeconds;
@@ -157,9 +173,10 @@ public class ReadingLogService : IReadingLogService
         if (generatedStory != null)
         {
             generatedStory.Status = GeneratedStoryStatus.Completed;
-            if (generatedStory.StoryTemplate != null && generatedStory.StoryTemplate.TotalPageNumbers > 0)
+            var totalPages = ResolveTotalPages(generatedStory);
+            if (totalPages > 0)
             {
-                generatedStory.LastPageRead = generatedStory.StoryTemplate.TotalPageNumbers;
+                generatedStory.LastPageRead = totalPages;
             }
             generatedStory.UpdatedAt = DateTime.UtcNow.AddHours(7);
             _unitOfWork.Repository<GeneratedStory>().Update(generatedStory);
@@ -214,7 +231,7 @@ public class ReadingLogService : IReadingLogService
 
             if (generatedStory != null)
             {
-                dto.StoryTemplateId = generatedStory.StoryId;
+                dto.StoryTemplateId = ResolveStoryId(generatedStory);
                 dto.LastPageRead = generatedStory.LastPageRead;
                 dto.IsFavorite = generatedStory.IsFavorite;
 
@@ -224,6 +241,13 @@ public class ReadingLogService : IReadingLogService
                     dto.Description = generatedStory.StoryTemplate.Description;
                     dto.CoverImageUrl = generatedStory.StoryTemplate.CoverImageUrl;
                     dto.TotalPageNumbers = generatedStory.StoryTemplate.TotalPageNumbers;
+                }
+                else if (generatedStory.StoryCustom != null)
+                {
+                    dto.StoryTitle = generatedStory.StoryCustom.Title;
+                    dto.Description = generatedStory.StoryCustom.Description;
+                    dto.CoverImageUrl = generatedStory.StoryCustom.CoverImageUrl;
+                    dto.TotalPageNumbers = generatedStory.StoryCustom.TotalPageNumbers;
                 }
             }
 
@@ -266,7 +290,7 @@ public class ReadingLogService : IReadingLogService
         var dto = _mapper.Map<ReadingLogDto>(readingLog);
         if (generatedStory != null)
         {
-            dto.StoryTemplateId = generatedStory.StoryId;
+            dto.StoryTemplateId = ResolveStoryId(generatedStory);
             dto.CurrentPage = generatedStory.LastPageRead;
 
             if (generatedStory.StoryTemplate != null)
@@ -275,8 +299,44 @@ public class ReadingLogService : IReadingLogService
                 dto.CoverImageUrl = generatedStory.StoryTemplate.CoverImageUrl;
                 dto.TotalPageNumbers = generatedStory.StoryTemplate.TotalPageNumbers;
             }
+            else if (generatedStory.StoryCustom != null)
+            {
+                dto.StoryTitle = generatedStory.StoryCustom.Title;
+                dto.CoverImageUrl = generatedStory.StoryCustom.CoverImageUrl;
+                dto.TotalPageNumbers = generatedStory.StoryCustom.TotalPageNumbers;
+            }
         }
         return dto;
+    }
+
+    private static Guid ResolveStoryId(GeneratedStory generatedStory)
+    {
+        if (generatedStory.SourceType == StorySourceType.Template && generatedStory.StoryTemplateId.HasValue)
+        {
+            return generatedStory.StoryTemplateId.Value;
+        }
+
+        if (generatedStory.SourceType == StorySourceType.Custom && generatedStory.StoryCustomId.HasValue)
+        {
+            return generatedStory.StoryCustomId.Value;
+        }
+
+        return generatedStory.StoryTemplateId ?? generatedStory.StoryCustomId ?? Guid.Empty;
+    }
+
+    private static int ResolveTotalPages(GeneratedStory generatedStory)
+    {
+        if (generatedStory.StoryTemplate != null)
+        {
+            return generatedStory.StoryTemplate.TotalPageNumbers;
+        }
+
+        if (generatedStory.StoryCustom != null)
+        {
+            return generatedStory.StoryCustom.TotalPageNumbers;
+        }
+
+        return 0;
     }
 }
 

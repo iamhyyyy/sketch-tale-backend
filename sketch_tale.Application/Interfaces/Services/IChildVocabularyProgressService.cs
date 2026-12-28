@@ -28,14 +28,23 @@ public interface IChildVocabularyProgressService
     Task<ChildVocabularySummaryDto> GetProgressByChildIdAsync(Guid childProfileId);
 
     /// <summary>
-    /// Lấy danh sách tất cả từ vựng của một cuốn truyện (StoryTemplate) kèm trạng thái đã học hay chưa của bé.
+    /// Lấy danh sách từ vựng của một cuốn truyện (StoryTemplate) kèm trạng thái đã học hay chưa của bé
+    /// (nếu truyền visitedPageIds sẽ chỉ lấy đúng các trang thuộc nhánh bé đã đi).
     /// </summary>
-    Task<IEnumerable<ChildVocabularyProgressDto>> GetProgressByChildAndStoryAsync(Guid childProfileId, Guid storyTemplateId);
+    Task<IEnumerable<ChildVocabularyProgressDto>> GetProgressByChildAndStoryAsync(
+        Guid childProfileId,
+        Guid storyTemplateId,
+        List<Guid>? visitedPageIds = null);
 
     /// <summary>
     /// Lấy danh sách tất cả từ vựng trên một trang truyện (StoryPageTemplate) kèm trạng thái đã học hay chưa của bé.
     /// </summary>
     Task<IEnumerable<ChildVocabularyProgressDto>> GetProgressByChildAndPageAsync(Guid childProfileId, Guid storyPageTemplateId);
+
+    /// <summary>
+    /// Tổng hợp danh sách từ vựng theo các trang truyện mà bé đã chọn/đi qua trong nhánh đọc.
+    /// </summary>
+    Task<IEnumerable<ChildVocabularyProgressDto>> GetProgressByChildAndVisitedPagesAsync(Guid childProfileId, GenerateReadingVocabRequestDto dto);
 
     /// <summary>
     /// Đặt lại (reset) tiến độ của 1 từ vựng về chưa học (IsLearned = false, TotalListenCount = 0).

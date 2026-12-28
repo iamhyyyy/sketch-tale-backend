@@ -42,6 +42,7 @@ public class UnitOfWork : IUnitOfWork
     private ICharacterRepository _characterRepository = null!;
     private IGeneratedStoryRepository _generatedStoryRepository = null!;
     private IAICharacterGenerateRepository _aICharacterGenerateRepository = null!;
+    private IAdminDashboardRepository _adminDashboardRepository = null!;
     public UnitOfWork(AppDbContext context)
     {
         _context = context;
@@ -96,6 +97,7 @@ public class UnitOfWork : IUnitOfWork
     public ICharacterRepository CharacterRepository => _characterRepository ??= new CharacterRepository(_context);
     public IGeneratedStoryRepository GeneratedStoryRepository => _generatedStoryRepository ??= new GeneratedStoryRepository(_context);
     public IAICharacterGenerateRepository AICharacterGenerateRepository => _aICharacterGenerateRepository ??= new AICharacterGenerateRepository(_context);
+    public IAdminDashboardRepository AdminDashboardRepository => _adminDashboardRepository ??= new AdminDashboardRepository(_context);
 
     public async Task<int> CompleteAsync()
     {

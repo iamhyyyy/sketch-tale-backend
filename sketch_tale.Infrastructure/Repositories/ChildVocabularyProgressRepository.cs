@@ -26,6 +26,7 @@ public class ChildVocabularyProgressRepository : GenericRepository<ChildVocabula
     {
         return await _dbSet
             .Include(p => p.VocabularyTemplate)
+            .Include(p => p.VocabularyCustom)
             .Where(p => p.ChildProfileId == childProfileId)
             .OrderByDescending(p => p.UpdatedAt ?? p.CreatedAt)
             .ToListAsync();

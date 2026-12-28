@@ -10,6 +10,34 @@ public class CreateChildQuizAnswerDto
     public Guid? ChildProfileId { get; set; }
     public int SelectedOptionIndex { get; set; }
     public int ResponseTimeSeconds { get; set; }
+    public List<Guid>? VisitedPageIds { get; set; }
+    public int? TotalQuestions { get; set; }
+}
+
+public class GenerateReadingQuizRequestDto
+{
+    public List<Guid> VisitedPageIds { get; set; } = new();
+}
+
+public class ReadingQuizQuestionDto
+{
+    public Guid StoryQuizTemplateId { get; set; }
+    public Guid StoryPageTemplateId { get; set; }
+    public int PageNumber { get; set; }
+    public string QuestionText { get; set; } = string.Empty;
+    public string? QuestionAudioUrl { get; set; }
+    public string? QuestionPicUrl { get; set; }
+    public List<string> Options { get; set; } = new();
+    public int CorrectOptionIndex { get; set; }
+}
+
+public class ReadingQuizSetDto
+{
+    public Guid ReadingLogId { get; set; }
+    public Guid GeneratedStoryId { get; set; }
+    public int VisitedPagesCount { get; set; }
+    public int TotalQuestions { get; set; }
+    public List<ReadingQuizQuestionDto> Questions { get; set; } = new();
 }
 
 public class ChildQuizAnswerDto : BaseFieldDto
