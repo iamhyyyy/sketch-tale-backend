@@ -11,13 +11,14 @@ namespace sketch_tale.WebApi.Controllers;
 [Route("api/audio")]
 public class AudioController : ControllerBase
 {
-    private readonly AzureTtsService _azureTts;
-    private readonly VbeeTtsService _vbeeTts;
+    private readonly IAzureTtsService _azureTts;
+    //private readonly IVbeeTtsService _vbeeTts;
 
-    public AudioController(AzureTtsService azureTts, VbeeTtsService vbeeTts)
+    //public AudioController(IAzureTtsService azureTts, IVbeeTtsService vbeeTts)
+    public AudioController(IAzureTtsService azureTts)
     {
         _azureTts = azureTts;
-        _vbeeTts = vbeeTts;
+        //_vbeeTts = vbeeTts;
     }
 
 
@@ -29,10 +30,10 @@ public class AudioController : ControllerBase
     }
 
 
-    [HttpPost("vbee")]
-    public async Task<IActionResult> GenerateWithVbee([FromBody] string text, CancellationToken ct)
-    {
-        var audioBytes = await _vbeeTts.GenerateAudioAsync(text, ct);
-        return File(audioBytes, "audio/mpeg", "vbee-story.mp3");
-    }
+    //[HttpPost("vbee")]
+    //public async Task<IActionResult> GenerateWithVbee([FromBody] string text, CancellationToken ct)
+    //{
+    //    var audioBytes = await _vbeeTts.GenerateAudioAsync(text, ct);
+    //    return File(audioBytes, "audio/mpeg", "vbee-story.mp3");
+    //}
 }
