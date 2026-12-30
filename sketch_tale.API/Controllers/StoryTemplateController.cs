@@ -116,7 +116,7 @@ public class StoryTemplateController : ControllerBase
     }
 
     [HttpPost("{id}/unpublish")]
-    [Authorize(Roles = "ContentManager,content manager")]
+    [Authorize(Roles = "ContentManager,content manager, Admin, admin")]
     public async Task<ActionResult<PublishStoryResultDto>> Unpublish(Guid id)
     {
         try
